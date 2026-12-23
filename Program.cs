@@ -51,7 +51,8 @@ internal static class Program
                 timer.Tick += (_, _) => { if (stop.WaitOne(0)) Application.ExitThread(); };
                 timer.Start();
                 new Thread(Watch) { IsBackground = true }.Start();
-                new Thread(() => InitializeOutlook(args is ["--startup"])) { IsBackground = true }.Start();
+                if (args is ["--startup"])
+                    new Thread(InitializeOutlook) { IsBackground = true }.Start();
                 Application.Run();
             }
             finally
@@ -70,20 +71,22 @@ internal static class Program
     }
 
     // UI Automation stays off the hook thread. Normal interception requires the search control.
-    private static nint FindMain(bool includeMinimized = false)
+    private static nint FindMain(int? launchPid = null)
     {
         for (nint h = 0; (h = FindWindowExW(0, h, Host, null)) != 0;)
         {
-            if (!IsWindowVisible(h) || (!includeMinimized && IsIconic(h))) continue;
+            if (!IsWindowVisible(h) || GetWindow(h, Owner) != 0) continue;
+            if (launchPid == null && IsIconic(h)) continue;
             try
             {
                 GetWindowThreadProcessId(h, out int pid);
+                if (launchPid != null && pid != launchPid) continue;
                 using var process = Process.GetProcessById(pid);
                 if (!process.ProcessName.Equals("olk", StringComparison.OrdinalIgnoreCase)) continue;
                 // WebView2 can suspend its accessibility tree when started minimized.
-                if (includeMinimized && IsIconic(h) && process.MainWindowHandle == h
+                if (launchPid != null && IsIconic(h) && process.MainWindowHandle == h
                     && process.MainWindowTitle.EndsWith(" - Outlook", StringComparison.Ordinal)
-                    && process.MainWindowTitle.Split(" - ")[0] is "邮件" or "Mail")
+                    && process.MainWindowTitle.Split(" - ") is ["邮件" or "Mail", { Length: > 0 }, "Outlook"])
                     return h;
                 var window = AutomationElement.FromHandle(h);
                 var search = new PropertyCondition(AutomationElement.AutomationIdProperty, "topSearchInput");
@@ -95,6 +98,24 @@ internal static class Program
         return 0;
     }
 
+    private static void HideIfMinimized(nint h, Process? launched = null)
+    {
+        if (!IsIconic(h) || !IsWindowVisible(h)) return;
+        // Give Outlook's own tray handler priority. A restore cancels the fallback.
+        Thread.Sleep(100);
+        if (launched == null)
+        {
+            if (GetPropW(h, Marker) != 1) return;
+        }
+        else
+        {
+            GetWindowThreadProcessId(h, out int pid);
+            if (launched.HasExited || launched.Id != pid) return;
+        }
+        if (GetWindow(h, Owner) == 0 && IsWindowVisible(h) && IsIconic(h))
+            ShowWindowAsync(h, Hide);
+    }
+
     private static void Watch()
     {
         while (true)
@@ -104,9 +125,11 @@ internal static class Program
             if (h == 0 || GetPropW(h, Marker) != 1)
             {
                 h = FindMain();
-                Volatile.Write(ref main, h != 0 && SetPropW(h, Marker, 1) ? h : 0);
+                if (h != 0 && !SetPropW(h, Marker, 1)) h = 0;
+                Volatile.Write(ref main, h);
             }
-            Thread.Sleep(1000);
+            if (h != 0) HideIfMinimized(h);
+            Thread.Sleep(h == 0 ? 1000 : 150);
         }
     }
 
@@ -126,16 +149,11 @@ internal static class Program
         }
     }
 
-    private static void InitializeOutlook(bool startup)
+    private static void InitializeOutlook()
     {
         try
         {
             var delayUntil = Environment.TickCount64 + 5000;
-            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (OutlookRunning()) return;
-            if (local.Length > 0)
-                TraySettings.Enable(System.IO.Path.Combine(local, "Microsoft", "Olk", "UserSettings.json"), OutlookRunning);
-            if (!startup) return;
 
             // A manual launch cancels this login's attempt, even if Outlook exits again.
             while (true)
@@ -157,40 +175,25 @@ internal static class Program
 
             // Only manage this launch. A restore or a later user launch must stay visible.
             var deadline = Environment.TickCount64 + 30000;
-            bool startedMinimized = false;
+            nint startedMinimized = 0;
             while (Environment.TickCount64 < deadline && !outlook.HasExited)
             {
-                var h = FindWindowExW(0, 0, Host, null);
+                var candidate = FindWindowExW(0, 0, Host, null);
+                if (candidate != 0 && IsIconic(candidate)) startedMinimized = candidate;
+                var h = FindMain(outlook.Id);
                 if (h != 0)
                 {
                     GetWindowThreadProcessId(h, out int pid);
-                    if (pid != outlook.Id) return;
-                    if (IsIconic(h)) startedMinimized = true;
-                    if (startedMinimized && !IsIconic(h)) return;
-                    if (IsWindowVisible(h) && FindMain(includeMinimized: true) == h)
+                    if (pid != outlook.Id || outlook.HasExited || Environment.TickCount64 >= deadline
+                        || !IsWindowVisible(h) || (startedMinimized == h && !IsIconic(h))) return;
+                    if (!IsIconic(h))
                     {
-                        if (Environment.TickCount64 >= deadline || outlook.HasExited || !IsWindowVisible(h)) return;
-                        if (startedMinimized && !IsIconic(h)) return;
-                        // Outlook only runs its tray handler on a transition into minimized state.
-                        // Queue both requests together without activating the window.
-                        var input = new LastInput { Size = (uint)Marshal.SizeOf<LastInput>() };
-                        GetLastInputInfo(ref input);
-                        var before = input.Tick;
-                        for (int attempt = 0; attempt < 3; attempt++)
-                        {
-                            if (outlook.HasExited || !IsWindowVisible(h) || !GetLastInputInfo(ref input)
-                                || before != input.Tick) return;
-                            if (IsIconic(h)) ShowWindowAsync(h, ShowNoActivate);
-                            PostMessageW(h, SysCommand, Minimize, 0);
-                            for (int i = 0; i < 10; i++)
-                            {
-                                Thread.Sleep(12);
-                                if (!IsWindowVisible(h)) return;
-                                if (!IsIconic(h)) break;
-                            }
-                        }
-                        return;
+                        if (!PostMessageW(h, SysCommand, Minimize, 0)) return;
+                        for (int i = 0; i < 50 && IsWindowVisible(h) && !IsIconic(h); i++)
+                            Thread.Sleep(20);
                     }
+                    HideIfMinimized(h, outlook);
+                    return;
                 }
                 Thread.Sleep(80);
             }

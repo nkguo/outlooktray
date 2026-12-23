@@ -4,11 +4,10 @@ using System.Text;
 
 internal static class Native
 {
-    internal const int ShowNoActivate = 4;
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct LastInput { public uint Size, Tick; }
+    internal const int Hide = 0;
+    internal const int Owner = 4;
     [DllImport("user32")]
-    internal static extern bool GetLastInputInfo(ref LastInput info);
+    internal static extern nint GetWindow(nint window, int command);
     [DllImport("user32")]
     internal static extern bool ShowWindowAsync(nint window, int command);
     internal delegate nint MouseProc(int code, nint message, nint data);
