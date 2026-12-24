@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Text.Json;
 
+namespace OutlookTray;
+
 internal sealed record Preferences(bool LaunchOutlook = true, int DelaySeconds = 5,
     bool CloseToTray = true, bool MinimizeToTray = true, bool HideTrayIcon = false)
 {
@@ -29,17 +31,32 @@ internal sealed record Preferences(bool LaunchOutlook = true, int DelaySeconds =
         else key.DeleteValue("OutlookTray", false);
     }
 
-    internal static Preferences Load(bool strict = false)
+    internal static Preferences Load()
     {
         try
         {
             var value = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(FilePath));
             if (value is not null) return value with { DelaySeconds = Math.Clamp(value.DelaySeconds, 0, 120) };
-            if (strict) throw new JsonException("配置内容为空。");
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException ||
-            (!strict && e is IOException or JsonException or UnauthorizedAccessException)) { }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Ignore JSON serialization errors
+        }
         return new();
+    }
+
+    internal static Preferences RestoreDefaults()
+    {
+        var defaults = new Preferences();
+        bool wasEnabled = Startup;
+        if (wasEnabled) SetStartup(false);
+        try { defaults.Save(); }
+        catch
+        {
+            if (wasEnabled) SetStartup(true);
+            throw;
+        }
+        return defaults;
     }
 
     internal void Save()

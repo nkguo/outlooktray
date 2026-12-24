@@ -1,18 +1,23 @@
+using OutlookTray.Common.Errors;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Forms;
-using static Native;
+using static OutlookTray.Native;
+
+namespace OutlookTray;
 
 internal static class Program
 {
     private static volatile Preferences options = new();
     private static SettingsWindow? settings;
     private static NotifyIcon? tray;
+    private const string InstanceName = @"Local\OutlookTray.330193c7-8dfe-4eec-8c7c-0ebeb93bb6fb";
     private const string Host = "Outlook Host", Caption = "WebViewCaptionButton";
     private const int MouseLL = 14, LeftDown = 0x201, LeftUp = 0x202;
     private const int Root = 2, HitTest = 0x84, AbortIfHung = 2, CloseButton = 20;
@@ -55,24 +60,27 @@ internal static class Program
             bool show = args is [] or ["--settings"];
             if (args is ["--enable"]) Preferences.SetStartup(true);
             using var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OutlookTray.Settings");
-            using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, stopName, out bool first);
+            using var instance = new Mutex(false, InstanceName, out bool first);
+            using var shared = MemoryMappedFile.CreateOrOpen(InstanceName + ".Pid", sizeof(int));
+            using var owner = shared.CreateViewAccessor(0, sizeof(int));
             if (!first)
             {
                 if (show)
                 {
-                    using var self = Process.GetCurrentProcess();
-                    foreach (var process in Process.GetProcessesByName(self.ProcessName))
-                    {
-                        using (process)
-                        {
-                            if (process.Id != self.Id && process.SessionId == self.SessionId)
-                                AllowSetForegroundWindow(process.Id);
-                        }
-                    }
+                    int primary = owner.ReadInt32(0);
+                    if (primary > 0) AllowSetForegroundWindow(primary);
                     open.Set();
                 }
                 return 0;
             }
+            // Older releases use the stop event as their single-instance guard.
+            using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, stopName, out bool created);
+            if (!created)
+            {
+                if (show) open.Set();
+                return 0;
+            }
+            owner.Write(0, Environment.ProcessId);
             options = Preferences.Load();
             var hook = SetWindowsHookExW(MouseLL, Callback, GetModuleHandleW(0), 0);
             if (hook == 0) throw new Win32Exception();
@@ -122,7 +130,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -157,7 +165,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -170,7 +178,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -211,7 +219,10 @@ internal static class Program
                 if (window.FindFirst(TreeScope.Descendants, search) != null) return h;
             }
             catch (Exception ex) when (ex is ElementNotAvailableException or COMException
-                or ArgumentException or InvalidOperationException or Win32Exception or TimeoutException) { }
+                or ArgumentException or InvalidOperationException or Win32Exception or TimeoutException)
+            {
+                // The window may have exited or changed its accessibility tree. Ignore and continue searching.
+            }
         }
         return 0;
     }
@@ -368,8 +379,11 @@ internal static class Program
         if (!GetWindowRect(bar, out var rect)) return 3;
         for (int i = 0; i < 3; i++)
         {
-            var pt = new Point { X = rect.Left + (2*i+1)*(rect.Right-rect.Left)/6,
-                Y = (rect.Top+rect.Bottom)/2 };
+            var pt = new Point
+            {
+                X = rect.Left + (2 * i + 1) * (rect.Right - rect.Left) / 6,
+                Y = (rect.Top + rect.Bottom) / 2
+            };
             if (IsClose(h, pt) != (i == 2)) return 4;
         }
         return 0;

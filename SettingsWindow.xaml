@@ -256,7 +256,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="退出工具" Click="Quit" Foreground="#AD303F" Background="#FFF5F5"
                             BorderBrush="#E6A5AC" />
-                    <Button Margin="10,0,0,0" Content="重置" Click="Reset" ToolTip="重新读取当前配置" />
+                    <Button Margin="10,0,0,0" Content="重置" Click="Reset" />
                 </StackPanel>
             </DockPanel>
         </StackPanel>

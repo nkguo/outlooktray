@@ -1,16 +1,20 @@
 using Microsoft.Win32;
+using OutlookTray.Common.Errors;
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-internal enum DownloadSource { Auto, Direct, GhProxy, GhFast, GhProxyNet }
+namespace OutlookTray;
+
+internal enum DownloadSource
+{ Auto, Direct, GhProxy, GhFast, GhProxyNet }
+
 internal record Release(Version Version, string Notes, string Url, int Size, string Hash, bool Setup);
 
 internal static class Updates
@@ -27,6 +31,7 @@ internal static class Updates
     private static readonly string Folder = Path.GetDirectoryName(Exe)!;
     private static Task<Release?>? pending;
     internal static Release? Available { get; private set; }
+
     internal static event Action? Changed;
 
     static Updates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd($"OutlookTray/{Current}");
@@ -58,15 +63,14 @@ internal static class Updates
 
     private static async Task<Release?> FetchAsync()
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
         try
         {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
             using var response = await Client.GetAsync(Latest, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotFound) return null;
             response.EnsureSuccessStatusCode();
             return Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false), Installed());
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
+        catch (Exception primary) when (IsFetchError(primary))
         {
             using var retry = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             string json = await Client.GetStringAsync(Project + "/releases/latest/download/update.json", retry.Token)
@@ -75,12 +79,16 @@ internal static class Updates
         }
     }
 
+    private static bool IsFetchError(Exception e) => e is HttpRequestException or OperationCanceledException
+        or JsonException or InvalidDataException or System.Collections.Generic.KeyNotFoundException
+        or InvalidOperationException or FormatException;
+
     internal static Release? Parse(string json, bool setup)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) return null;
-        string tag = root.GetProperty("tag_name").GetString()!;
+        string tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v'), out var version) || tag != $"v{version}" ||
             version.Build < 0 || version.Revision >= 0) throw new InvalidDataException(UpdateErrors.Metadata);
         if (version <= Current) return null;
@@ -119,7 +127,10 @@ internal static class Updates
                     .ConfigureAwait(false);
             }
             catch (Exception e) when (!last && !token.IsCancellationRequested &&
-                e is HttpRequestException or OperationCanceledException or InvalidDataException) { }
+                e is HttpRequestException or OperationCanceledException or InvalidDataException)
+            {
+                // Ignore and try the next prefix.
+            }
         }
     }
 
@@ -191,8 +202,14 @@ internal static class Updates
             using var previous = Process.GetProcessById(pid);
             if (!previous.WaitForExit(10000)) return;
         }
-        catch (ArgumentException) { } // Previous instance already exited.
+        catch (ArgumentException)
+        {
+            // Previous instance already exited.
+        }
         try { File.Delete(Exe + "." + id.ToString("N") + ".old"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Ignore errors when deleting the backup file.
+        }
     }
 }

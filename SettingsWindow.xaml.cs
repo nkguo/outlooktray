@@ -1,3 +1,5 @@
+using OutlookTray;
+using OutlookTray.Common.Errors;
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -33,7 +35,7 @@ internal partial class SettingsWindow : Window
             catch (Exception ex)
             {
                 SyncStartup(!enabled);
-                ShowPrompt("无法更改自启动设置", ex.Message);
+                ShowPrompt("无法更改自启动设置", UserErrors.Reason(ex));
             }
         };
         Launch.Click += (_, _) => ApplyChange(active with { LaunchOutlook = Launch.IsChecked == true });
@@ -141,7 +143,7 @@ internal partial class SettingsWindow : Window
         catch (Exception ex)
         {
             Populate(active, Startup.IsChecked == true);
-            ShowPrompt("无法应用设置", ex.Message);
+            ShowPrompt("无法应用设置", UserErrors.Reason(ex));
             return;
         }
         active = value;
@@ -151,14 +153,21 @@ internal partial class SettingsWindow : Window
 
     private void Reset(object sender, RoutedEventArgs e)
     {
+        ShowPrompt("重置为默认设置？", "恢复默认设置（此操作不会更改 Outlook 的设置）",
+            "确认重置", RestoreDefaults);
+    }
+
+    private void RestoreDefaults()
+    {
         try
         {
-            var current = Preferences.Load(strict: true);
-            Populate(current, Preferences.Startup);
-            apply(current);
-            ShowFeedback("已重新加载");
+            var defaults = Preferences.RestoreDefaults();
+            Populate(defaults, false);
+            apply(defaults);
+            SourceList.SelectedIndex = 0;
+            ShowFeedback("已恢复默认设置");
         }
-        catch (Exception ex) { ShowPrompt("重置失败", ex.Message); }
+        catch (Exception ex) { ShowPrompt("重置失败", UserErrors.Reason(ex)); }
     }
 
     private Action? accept;
@@ -196,7 +205,8 @@ internal partial class SettingsWindow : Window
         }
         catch (Exception ex)
         {
-            if (IsLoaded && Editor.IsEnabled) ShowPrompt("检查更新失败", ex.Message);
+            if (IsLoaded && Editor.IsEnabled)
+                ShowPrompt("检查更新失败", UpdateErrors.Reason(ex));
         }
         finally
         {
@@ -223,7 +233,7 @@ internal partial class SettingsWindow : Window
             if (cancellation.IsCancellationRequested || !IsLoaded) return;
             download = null;
             DismissPrompt(this, new RoutedEventArgs());
-            ShowPrompt("更新失败", ex is OperationCanceledException ? "下载超时，请尝试其他下载来源。" : ex.Message);
+            ShowPrompt("更新失败", UpdateErrors.Reason(ex));
         }
         finally
         {
@@ -292,7 +302,7 @@ internal partial class SettingsWindow : Window
         }
         if (!active.HideTrayIcon) return;
         e.Cancel = true;
-        ShowPrompt("关闭设置？", "托盘图标已隐藏，OutlookTray 将继续在后台运行。\n\n可通过快捷方式或再次运行 OutlookTray.exe 打开设置。",
+        ShowPrompt("关闭设置？", "OutlookTray 将继续在后台运行。\n\n可通过快捷方式或再次运行 OutlookTray.exe 打开设置。",
             "关闭设置", CloseForExit);
     }
 
@@ -305,7 +315,7 @@ internal partial class SettingsWindow : Window
                 UseShellExecute = true
             });
         }
-        catch (System.ComponentModel.Win32Exception ex) { ShowPrompt("无法打开项目主页", ex.Message); }
+        catch (System.ComponentModel.Win32Exception) { ShowPrompt("无法打开项目主页", UserErrors.Browser); }
     }
 
     private void Quit(object sender, RoutedEventArgs e)
