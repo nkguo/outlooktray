@@ -23,6 +23,7 @@ internal partial class TrayMenu : ContextMenu
 
     internal void ShowAtCursor()
     {
+        UiText.Apply(Resources);
         StartupItem.IsChecked = Preferences.Startup;
         IsOpen = true;
     }

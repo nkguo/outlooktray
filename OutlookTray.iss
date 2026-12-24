@@ -25,20 +25,56 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 
+LanguageDetectionMethod=uilanguage
+UsePreviousLanguage=no
+ShowLanguageDialog=no
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "zh"; MessagesFile: "ChineseSimplified.isl"
+
+[CustomMessages]
+en.StartTask=Start OutlookTray when I sign in to Windows
+zh.StartTask=登录 Windows 时自动运行 OutlookTray
+en.Shortcut=OutlookTray Settings
+zh.Shortcut=OutlookTray 设置
+en.LaunchSettings=Open OutlookTray settings
+zh.LaunchSettings=打开 OutlookTray 设置
+en.Platform=A desktop version of Windows that supports the new Outlook is required.
+zh.Platform=需要支持新版 Outlook 的 Windows 桌面环境。
+en.RuntimePage=Install the desktop runtime
+zh.RuntimePage=安装运行环境
+en.RuntimeDownload=Downloading .NET 10 Desktop Runtime (x64) from Microsoft…
+zh.RuntimeDownload=正在从 Microsoft 下载 .NET 10 桌面运行时 (x64)…
+en.RuntimeConfirm=Setup needs to download and install Microsoft .NET 10 Desktop Runtime (x64). Windows may ask for administrator permission. Continue?
+zh.RuntimeConfirm=需要在线下载并安装 Microsoft .NET 10 桌面运行时 (x64)。系统可能请求管理员权限。是否继续？
+en.RuntimeMissing=The required .NET 10 Desktop Runtime is missing.
+zh.RuntimeMissing=未安装必需的 .NET 10 桌面运行时。
+en.RuntimeInvalid=The runtime download or verification failed.
+zh.RuntimeInvalid=运行时下载或校验失败。
+en.RuntimeLaunch=Could not start the runtime installer.
+zh.RuntimeLaunch=运行时安装未能启动。
+en.RuntimeRestart=Restart Windows and run Setup again.
+zh.RuntimeRestart=请重启 Windows 后再次运行安装程序。
+en.RuntimeFailed=The runtime installation could not be verified. Exit code
+zh.RuntimeFailed=运行时安装未完成或未通过检测，退出码
+en.CloseApp=Exit OutlookTray and try again.
+zh.CloseApp=请先退出 OutlookTray 后重试。
+
 [Tasks]
-Name: "autostart"; Description: "登录 Windows 时自动运行 OutlookTray"
+Name: "autostart"; Description: "{cm:StartTask}"
 
 [Files]
 Source: "bin\app\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 
 [Icons]
-Name: "{userprograms}\OutlookTray 设置"; Filename: "{app}\{#AppExe}"; Parameters: "--settings"; WorkingDir: "{app}"
+Name: "{userprograms}\{cm:Shortcut}"; Filename: "{app}\{#AppExe}"; Parameters: "--settings"; WorkingDir: "{app}"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: "--settings"; Flags: nowait; Check: IsUpdate
 Filename: "{app}\{#AppExe}"; Parameters: "--stop"; Flags: runhidden waituntilterminated; Check: not IsUpdate
-Filename: "{app}\{#AppExe}"; Parameters: "--settings"; Description: "打开 OutlookTray 设置"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Parameters: "--settings"; Description: "{cm:LaunchSettings}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -89,12 +125,12 @@ begin
   GetWindowsVersionEx(Version);
   Result := (Version.ProductType = 1) and FileExists(ExpandConstant('{win}\explorer.exe'));
   if not Result then
-    MsgBox('需要支持新版 Outlook 的 Windows 桌面环境。', mbError, MB_OK);
+    MsgBox(CustomMessage('Platform'), mbError, MB_OK);
 end;
 
 procedure InitializeWizard;
 begin
-  Download := CreateDownloadPage('安装运行环境', '正在从 Microsoft 下载 .NET 10 桌面运行时 (x64)…', nil);
+  Download := CreateDownloadPage(CustomMessage('RuntimePage'), CustomMessage('RuntimeDownload'), nil);
 end;
 
 function StartupCommand: String;
@@ -131,10 +167,10 @@ begin
   Result := '';
   if not HasDesktopRuntime then
   begin
-    if SuppressibleMsgBox('需要在线下载并安装 Microsoft .NET 10 桌面运行时 (x64)。系统可能请求管理员权限。是否继续？',
+    if SuppressibleMsgBox(CustomMessage('RuntimeConfirm'),
       mbConfirmation, MB_YESNO, IDYES) <> IDYES then
     begin
-      Result := '未安装必需的 .NET 10 桌面运行时。';
+      Result := CustomMessage('RuntimeMissing');
       exit;
     end;
     Download.Clear;
@@ -144,7 +180,7 @@ begin
       try
         Download.Download;
       except
-        Result := '运行时下载或校验失败。' + #13#10 + GetExceptionMessage;
+        Result := CustomMessage('RuntimeInvalid') + #13#10 + GetExceptionMessage;
         exit;
       end;
     finally
@@ -153,22 +189,22 @@ begin
     if not Exec(ExpandConstant('{tmp}\desktop-runtime.exe'), '/install /passive /norestart',
       '', SW_SHOW, ewWaitUntilTerminated, Code) then
     begin
-      Result := '运行时安装未能启动。' + SysErrorMessage(Code);
+      Result := CustomMessage('RuntimeLaunch') + SysErrorMessage(Code);
       exit;
     end;
     if Code = 3010 then
     begin
       NeedsRestart := True;
-      Result := '请重启 Windows 后再次运行安装程序。';
+      Result := CustomMessage('RuntimeRestart');
       exit;
     end;
     if ((Code <> 0) and (Code <> 1638)) or not HasDesktopRuntime then
     begin
-      Result := '运行时安装未完成或未通过检测，退出码 ' + IntToStr(Code);
+      Result := CustomMessage('RuntimeFailed') + ' ' + IntToStr(Code);
       exit;
     end;
   end;
-  if not StopRunning then Result := '请先退出 OutlookTray 后重试。';
+  if not StopRunning then Result := CustomMessage('CloseApp');
 end;
 
 procedure CurStepChanged(Step: TSetupStep);

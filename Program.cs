@@ -88,6 +88,7 @@ internal static class Program
             }
             owner.Write(0, Environment.ProcessId);
             options = Preferences.Load();
+            UiText.Select(options.Language);
             var hook = SetWindowsHookExW(MouseLL, Callback, GetModuleHandleW(0), 0);
             if (hook == 0) throw new Win32Exception();
             try
@@ -97,7 +98,7 @@ internal static class Program
                 using var notification = new NotifyIcon
                 {
                     Icon = icon,
-                    Text = "OutlookTray · 双击打开设置",
+                    Text = UiText.Get("Tip"),
                     Visible = !options.HideTrayIcon
                 };
                 notification.MouseUp += (_, e) =>
@@ -167,7 +168,12 @@ internal static class Program
     private static void Apply(Preferences value)
     {
         options = value;
-        if (tray != null) tray.Visible = !value.HideTrayIcon;
+        UiText.Select(value.Language);
+        if (tray != null)
+        {
+            tray.Visible = !value.HideTrayIcon;
+            tray.Text = UiText.Get("Tip");
+        }
         settings?.SyncTrayVisibility(value.HideTrayIcon);
     }
 

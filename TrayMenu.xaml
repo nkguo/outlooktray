@@ -6,7 +6,7 @@
     <ContextMenu.Template>
         <ControlTemplate TargetType="ContextMenu">
             <Border Background="#FCFDFF" CornerRadius="11" BorderBrush="#D6DFEA"
-                    BorderThickness="1" Padding="4" Margin="8,6,8,10" Width="176">
+                    BorderThickness="1" Padding="4" Margin="8,6,8,10" MinWidth="176">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.18" Color="#20364E"/>
                 </Border.Effect>
@@ -61,9 +61,9 @@
             </Setter>
         </Style>
     </ContextMenu.Resources>
-    <MenuItem Name="SettingsItem" Header="设置" Icon="&#xE713;"/>
-    <MenuItem Name="StartupItem" Header="开启自启动" Icon="&#xE8A7;" IsCheckable="True"/>
-    <MenuItem Name="HideItem" Header="隐藏托盘图标" Icon="&#xED1A;"/>
+    <MenuItem Name="SettingsItem" Header="{DynamicResource UI.Settings}" Icon="&#xE713;"/>
+    <MenuItem Name="StartupItem" Header="{DynamicResource UI.Startup}" Icon="&#xE8A7;" IsCheckable="True"/>
+    <MenuItem Name="HideItem" Header="{DynamicResource UI.HideMenu}" Icon="&#xED1A;"/>
     <Separator Margin="8,4" Height="1" Background="#E1E7EF"/>
-    <MenuItem Name="ExitItem" Header="退出 OutlookTray" Icon="&#xE7E8;" Foreground="#AD303F"/>
+    <MenuItem Name="ExitItem" Header="{DynamicResource UI.ExitMenu}" Icon="&#xE7E8;" Foreground="#AD303F"/>
 </ContextMenu>

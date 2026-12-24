@@ -13,7 +13,7 @@ internal partial class SettingsWindow : Window
     private Preferences active;
     private bool exiting;
     private CancellationTokenSource? download;
-    private static string VersionText => $"版本 {Updates.Current}";
+    private static string VersionText => UiText.Format("Version", Updates.Current);
     private readonly System.Windows.Threading.DispatcherTimer feedback = new() { Interval = TimeSpan.FromSeconds(3) };
 
     internal SettingsWindow(Preferences current, Action<Preferences> apply)
@@ -35,7 +35,7 @@ internal partial class SettingsWindow : Window
             catch (Exception ex)
             {
                 SyncStartup(!enabled);
-                ShowPrompt("无法更改自启动设置", UserErrors.Reason(ex));
+                ShowPrompt(UiText.Get("StartupFailed"), UserErrors.Reason(ex));
             }
         };
         Launch.Click += (_, _) => ApplyChange(active with { LaunchOutlook = Launch.IsChecked == true });
@@ -79,11 +79,28 @@ internal partial class SettingsWindow : Window
             download?.Cancel();
         };
         Populate(current, Preferences.Startup);
+        LanguagePicker.SelectionChanged += (_, _) =>
+        {
+            if (LanguagePicker.SelectedValue is string code && code != active.Language)
+                ApplyChange(active with { Language = code });
+        };
+    }
+
+    private void RefreshLanguage()
+    {
+        UiText.Select(active.Language);
+        UiText.Apply(Resources);
+        LanguagePicker.SelectedValue = active.Language;
+        feedback.Stop();
+        Status.Text = VersionText;
+        if (CheckButton.IsEnabled) RefreshUpdateButton();
+        else if (download == null) CheckLabel.Text = UiText.Get("Checking");
     }
 
     private void Populate(Preferences current, bool startup)
     {
         active = current;
+        RefreshLanguage();
         HideIcon.IsChecked = current.HideTrayIcon;
         Launch.IsChecked = current.LaunchOutlook;
         Delay.Text = current.DelaySeconds.ToString();
@@ -143,18 +160,20 @@ internal partial class SettingsWindow : Window
         catch (Exception ex)
         {
             Populate(active, Startup.IsChecked == true);
-            ShowPrompt("无法应用设置", UserErrors.Reason(ex));
+            ShowPrompt(UiText.Get("ApplyFailed"), UserErrors.Reason(ex));
             return;
         }
+        bool changedLanguage = value.Language != active.Language;
         active = value;
         apply(value);
+        if (changedLanguage) RefreshLanguage();
         UpdateDelay();
     }
 
     private void Reset(object sender, RoutedEventArgs e)
     {
-        ShowPrompt("重置为默认设置？", "恢复默认设置（此操作不会更改 Outlook 的设置）",
-            "确认重置", RestoreDefaults);
+        ShowPrompt(UiText.Get("ResetTitle"), UiText.Get("ResetBody"),
+            UiText.Get("ConfirmReset"), RestoreDefaults);
     }
 
     private void RestoreDefaults()
@@ -165,9 +184,9 @@ internal partial class SettingsWindow : Window
             Populate(defaults, false);
             apply(defaults);
             SourceList.SelectedIndex = 0;
-            ShowFeedback("已恢复默认设置");
+            ShowFeedback(UiText.Get("ResetDone"));
         }
-        catch (Exception ex) { ShowPrompt("重置失败", UserErrors.Reason(ex)); }
+        catch (Exception ex) { ShowPrompt(UiText.Get("ResetFailed"), UserErrors.Reason(ex)); }
     }
 
     private Action? accept;
@@ -177,7 +196,7 @@ internal partial class SettingsWindow : Window
     {
         bool available = Updates.Available != null;
         DownloadIcon.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        CheckLabel.Text = available ? "有新版本" : "检查新版本";
+        CheckLabel.Text = available ? UiText.Get("Available") : UiText.Get("Check");
     }
 
     private async void CheckUpdates(object sender, RoutedEventArgs e)
@@ -185,28 +204,28 @@ internal partial class SettingsWindow : Window
         CheckButton.IsEnabled = false;
         try
         {
-            if (Updates.Available == null) CheckLabel.Text = "正在检查…";
+            if (Updates.Available == null) CheckLabel.Text = UiText.Get("Checking");
             var release = Updates.Available ?? await Updates.CheckAsync();
             if (!IsLoaded || !Editor.IsEnabled) return;
             if (release == null)
             {
-                ShowPrompt("未发现新版本", $"当前版本为 {Updates.Current}。");
+                ShowPrompt(UiText.Get("NoUpdate"), UiText.Format("Current", Updates.Current));
                 return;
             }
-            var kind = release.Setup ? "安装版" : "绿色版";
-            ShowPrompt($"OutlookTray {release.Version} 可用",
-                $"当前版本 {Updates.Current}   ·   {kind}   ·   {release.Size / 1024d:N0} KB\n更新后仅重启 OutlookTray，Outlook 继续运行。",
-                "更新并重启", () => StartUpdate(release));
+            var kind = release.Setup ? UiText.Get("Setup") : UiText.Get("Portable");
+            ShowPrompt(UiText.Format("ReleaseTitle", release.Version),
+                UiText.Format("ReleaseInfo", Updates.Current, kind, release.Size / 1024d),
+                UiText.Get("Restart"), () => StartUpdate(release));
             DialogCard.Width = 396;
-            Dismiss.Content = "稍后";
-            Notes.Text = release.Notes.Length == 0 ? "此版本没有提供更新说明。" : release.Notes;
+            Dismiss.Content = UiText.Get("Later");
+            Notes.Text = release.Notes.Length == 0 ? UiText.Get("MissingNotes") : release.Notes;
             NotesScroll.ScrollToTop();
             ReleaseDetails.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
             if (IsLoaded && Editor.IsEnabled)
-                ShowPrompt("检查更新失败", UpdateErrors.Reason(ex));
+                ShowPrompt(UiText.Get("CheckFailed"), UpdateErrors.Reason(ex));
         }
         finally
         {
@@ -220,11 +239,11 @@ internal partial class SettingsWindow : Window
         using var cancellation = new CancellationTokenSource();
         download = cancellation;
         CheckButton.IsEnabled = false;
-        ShowPrompt($"正在下载 {release.Version}", "下载完成后将校验文件并自动更新。", "取消下载");
+        ShowPrompt(UiText.Format("Downloading", release.Version), UiText.Get("DownloadHelp"), UiText.Get("CancelDownload"));
         DownloadPanel.Visibility = Visibility.Visible;
         DownloadBar.Value = 0;
         DownloadPercent.Text = "0%";
-        DownloadInfo.Text = "正在连接…";
+        DownloadInfo.Text = UiText.Get("Connecting");
         var progress = new Progress<DownloadProgress>(item =>
         {
             if (download != cancellation || cancellation.IsCancellationRequested) return;
@@ -232,7 +251,7 @@ internal partial class SettingsWindow : Window
             DownloadBar.Value = percent;
             DownloadPercent.Text = $"{percent}%";
             DownloadInfo.Text = $"{item.Host}   ·   {item.Received / 1024d:N0} / {release.Size / 1024d:N0} KB";
-            PromptTitle.Text = percent == 100 ? "正在校验文件" : $"正在下载 {release.Version}";
+            PromptTitle.Text = percent == 100 ? UiText.Get("Verifying") : UiText.Format("Downloading", release.Version);
         });
         try
         {
@@ -246,7 +265,7 @@ internal partial class SettingsWindow : Window
             if (cancellation.IsCancellationRequested || !IsLoaded) return;
             download = null;
             DismissPrompt(this, new RoutedEventArgs());
-            ShowPrompt("更新失败", UpdateErrors.Reason(ex));
+            ShowPrompt(UiText.Get("UpdateFailed"), UpdateErrors.Reason(ex));
         }
         finally
         {
@@ -255,18 +274,18 @@ internal partial class SettingsWindow : Window
         }
     }
 
-    private void ShowPrompt(string title, string body, string button = "知道了", Action? action = null)
+    private void ShowPrompt(string title, string body, string? button = null, Action? action = null)
     {
         previousFocus = Keyboard.FocusedElement;
         DialogCard.Width = 356;
         DownloadPanel.Visibility = Visibility.Collapsed;
         ReleaseDetails.Visibility = Visibility.Collapsed;
-        Dismiss.Content = "取消";
+        Dismiss.Content = UiText.Get("Cancel");
         BodyScroll.ScrollToTop();
         accept = action;
         PromptTitle.Text = title;
         PromptBody.Text = body;
-        Confirm.Content = button;
+        Confirm.Content = button ?? UiText.Get("OK");
         Confirm.Tag = action == (Action)Program.Exit ? "Exit" : null;
         Dismiss.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
         Editor.IsEnabled = false;
@@ -316,8 +335,8 @@ internal partial class SettingsWindow : Window
         }
         if (!active.HideTrayIcon) return;
         e.Cancel = true;
-        ShowPrompt("关闭设置？", "OutlookTray 将继续在后台运行。\n\n可通过快捷方式或再次运行 OutlookTray.exe 打开设置。",
-            "关闭设置", CloseForExit);
+        ShowPrompt(UiText.Get("CloseTitle"), UiText.Get("CloseBody"),
+            UiText.Get("Close"), CloseForExit);
     }
 
     private void OpenProject(object sender, RoutedEventArgs e)
@@ -329,12 +348,12 @@ internal partial class SettingsWindow : Window
                 UseShellExecute = true
             });
         }
-        catch (System.ComponentModel.Win32Exception) { ShowPrompt("无法打开项目主页", UserErrors.Browser); }
+        catch (System.ComponentModel.Win32Exception) { ShowPrompt(UiText.Get("ProjectFailed"), UserErrors.Browser); }
     }
 
     private void Quit(object sender, RoutedEventArgs e)
     {
-        ShowPrompt("退出 OutlookTray？", "退出后将停止管理 Outlook 主窗口。Outlook 会继续运行。",
-            "退出工具", Program.Exit);
+        ShowPrompt(UiText.Get("ExitTitle"), UiText.Get("ExitBody"),
+            UiText.Get("Quit"), Program.Exit);
     }
 }

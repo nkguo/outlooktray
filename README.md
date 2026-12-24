@@ -1,155 +1,155 @@
+<p align="center"><strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a></p>
+
 <p align="center">
-  <img src="./.github/logo.png" width="96" height="96" alt="OutlookTray 图标">
+  <img src="./.github/logo.png" width="96" height="96" alt="OutlookTray icon">
 </p>
 
 <h1 align="center">OutlookTray</h1>
 
 <p align="center">
-  关掉新版 Outlook 的主窗口，让它留在系统托盘。<br>
-  需要看邮件时，双击 Outlook 图标即可回来。
+  Close the new Outlook window and keep mail running in the system tray.<br>
+  Double-click the Outlook icon to bring it back.
 </p>
 
 <p align="center">
-  <a href="https://github.com/nkguo/outlooktray/releases"><strong>下载 OutlookTray</strong></a>
-  · <a href="#安装与首次使用">安装指南</a>
-  · <a href="https://github.com/nkguo/outlooktray/issues">反馈问题</a>
-  · <a href="./LICENSE">MIT 许可</a>
+  <a href="https://github.com/nkguo/outlooktray/releases"><strong>Download OutlookTray</strong></a>
+  · <a href="#installation">Installation</a>
+  · <a href="https://github.com/nkguo/outlooktray/issues">Report an issue</a>
+  · <a href="./LICENSE">MIT license</a>
 </p>
 
 ---
 
-OutlookTray 是一款专为 Windows **新版 Outlook** 设计的轻量工具。无需手动勾选 Outlook 的「最小化时隐藏」就可以实现窗口 **最小化** 时隐藏，窗口 **关闭** 时可以保持Outlook 继续在后台运行，而不自动退出。
+OutlookTray is a lightweight utility for **new Outlook for Windows**. It can hide the main window when you close or minimize it, even when Outlook’s own **Hide when minimized** option is off. Reading and compose windows keep their usual behavior, including draft prompts.
 
-OutlookTray 不读写 Outlook 配置，不修改账户、邮件规则或通知设置，也不记录邮件内容。
+OutlookTray leaves your Outlook configuration, accounts, mail rules and notification settings untouched. It does not log email content.
 
-## 窗口与托盘
+## Windows and tray icons
 
-| 想做什么 | 怎么操作 |
+| To | Do this |
 | --- | --- |
-| 收起 Outlook | 点击主窗口的 **×** 或 **最小化**。两种行为可在设置中分别开关。 |
-| 恢复邮件主窗口 | 双击系统托盘中的 **Outlook** 原生图标。找不到时，先展开任务栏右侧的 **∧**。 |
-| 打开工具设置 | 双击 **OutlookTray** 图标，或右键选择 **设置**。再次运行程序也能打开同一个设置窗口。 |
-| 只保留 Outlook 图标 | 右键点击 OutlookTray，选择 **隐藏托盘图标**。要恢复图标，重新打开设置并取消勾选隐藏选项。 |
-| 退出工具 | 在设置中点击 **退出工具** 并确认，或从托盘菜单直接退出。Outlook 会继续运行。 |
+| Hide Outlook | Click **×** or **Minimize** on the main window. You can configure these actions separately. |
+| Restore your inbox | Double-click **Outlook’s own icon** in the system tray. Expand **∧** if the icon is hidden. |
+| Open settings | Double-click **OutlookTray**, right-click it and choose **Settings**, or run the EXE again. |
+| Keep only Outlook’s icon | Right-click OutlookTray and choose **Hide tray icon**. To bring it back, reopen settings and clear **Hide the OutlookTray icon**. |
+| Quit the utility | Click **Exit** in settings and confirm, or choose **Exit OutlookTray** from the tray menu to quit immediately. Outlook stays open. |
 
-**设置即时生效。** 勾选或取消勾选复选框后无需额外操作。关闭设置窗口后，工具仍在后台运行。
+**Language** &nbsp; Setup and the app initially follow the Windows display language. Chinese locales use Simplified Chinese. Other locales use English. In **General → Language**, select **System default**, **简体中文** or **English**. Your choice takes effect immediately and persists across launches. GitHub release notes stay in their original language.
 
-点击 **重置** 并确认后，工具会关闭自启动、显示托盘图标，并恢复关闭和最小化时收起 Outlook 的功能。下载来源恢复为自动。重新开启自启动后，默认会延迟 5 秒启动 Outlook 并收起到托盘。
+**Settings apply immediately.** Closing settings leaves OutlookTray running. **Reset** asks for confirmation, restores the system language and automatic download source, disables sign-in startup, shows the tray icon, and restores both window actions. If you enable startup again, Outlook launches after a five-second delay by default.
 
-### 登录后自动收起 Outlook
+### Start Outlook in the tray
 
-勾选 **开启自启动**，再勾选 **开机启动并最小化到托盘**。下次登录 Windows 时，OutlookTray 会立即运行，默认等待 **5 秒** 再启动 Outlook。延迟可设为 0–120 秒。
+Enable **Start at sign-in** and **Start Outlook in the tray at sign-in**. OutlookTray starts immediately at your next Windows sign-in and waits **5 seconds** before launching Outlook. You can set the delay to 0–120 seconds.
 
-如果等待期间手动打开了 Outlook，或已有 Outlook 后台进程，工具会跳过这次自动启动和隐藏。主动退出 Outlook 后，工具不会反复拉起它。稍后手动打开时，主窗口会正常显示。
+If Outlook is already running or you open it during the delay, OutlookTray skips the automatic launch and leaves the window alone. If you quit Outlook, it stays closed until you open it again.
 
 > [!TIP]
-> 想让 **×** 收到托盘、**最小化** 留在任务栏？保留「关闭时最小化到托盘」，同时关闭工具的「最小化时托盘显示」和 Outlook 自带的「最小化时隐藏」。
+> To send **×** to the tray but keep **Minimize** on the taskbar, enable **Minimize to tray on close**. Turn off both **Hide in tray when minimized** in OutlookTray and **Hide when minimized** in Outlook.
 
-## 安装与首次使用
+## Installation
 
-请先安装并登录**新版 Outlook**。经典版 Outlook 不适用。需要 x64 桌面版 Windows 10 1809（内部版本 17763）或更高版本，推荐 Windows 11。
+Install **new Outlook** and sign in first. Classic Outlook is unsupported. You need a desktop edition of Windows 10 version 1809 (build 17763) or later on x64. Windows 11 is recommended.
 
-### 选择下载版本
+### Choose a download
 
-在 [GitHub Releases](https://github.com/nkguo/outlooktray/releases) 的 **Assets** 中，按文件名末尾选择一个版本即可。
+Open [GitHub Releases](https://github.com/nkguo/outlooktray/releases) and select one file under **Assets**.
 
-| 版本 | 文件名结尾 | 如何使用 |
+| Edition | File ending | How to use it |
 | --- | --- | --- |
-| **安装版（推荐）** | `-Setup-x64.exe` | 运行安装向导。安装完成后，从开始菜单打开 **OutlookTray 设置**。 |
-| **单文件绿色版** | `-Portable-x64.exe` | 将 EXE 放到固定目录，双击运行。无需安装 OutlookTray。 |
+| **Installer (recommended)** | `-Setup-x64.exe` | Run the wizard, then open **OutlookTray Settings** from Start. |
+| **Portable** | `-Portable-x64.exe` | Save the single EXE in a permanent folder and double-click it. |
 
-两个版本都需要 **.NET 10 Desktop Runtime x64**。安装版会自动检测，缺少时从微软在线下载并校验 SHA-256，安装运行时可能需要管理员权限。绿色版用户请先安装 [微软 .NET 10 下载页](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 中的 **.NET Desktop Runtime → Windows x64**。
+Both editions require **.NET 10 Desktop Runtime x64**. Setup checks for it, downloads it from Microsoft if needed and verifies its SHA-256 hash. Windows may ask for administrator permission to install the runtime. For the portable edition, first install **.NET Desktop Runtime → Windows x64** from [Microsoft’s .NET 10 download page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-### 检查与安装更新
+### Check for updates
 
-标题下方显示当前版本。每次启动 OutlookTray 时，工具会在后台检查 GitHub 上的最新正式版。发现更新后，左下角会显示 **有新版本** 和下载图标。也可以点击 **检查新版本** 手动检查。
+The version appears below the app name. About 30 seconds after startup, OutlookTray checks for a stable release. Click **Check for updates** to check sooner and skip that automatic check. The button changes to **Update available** when a newer version is found. When launched at sign-in, OutlookTray also sends a Windows notification. Clicking it opens settings.
 
-打开更新详情可查看发布说明、版本和文件大小。选择 **稍后** 会保留提醒。点击 **更新并重启** 后，安装版会在原目录升级，绿色版会替换原 EXE 并保留文件名。重启的只有 OutlookTray，Outlook 会继续运行。
+Select **Update available** to see release notes, version and size. **Later** keeps the reminder. **Update and restart** updates the installed edition in place or replaces the portable EXE under its existing name. Only OutlookTray restarts.
 
-默认先从 GitHub 下载，失败后依次尝试第三方加速服务 gh-proxy.com、ghfast.top 和 ghproxy.net。也可以在详情中指定直连或某个镜像。版本信息和 SHA-256 校验值仅从 GitHub 官方接口或发布页的 `update.json` 读取。两者都不可用时，请稍后重试。校验不通过的文件不会执行。
+Downloads start with GitHub and fall back to gh-proxy.com, ghfast.top and ghproxy.net in that order. You can also pick a source manually. Version details and SHA-256 hashes come only from GitHub’s API or the release’s `update.json`. If neither is available, try again later. Files that fail verification never run.
 
-### 第一次使用
+### First run
 
-1. 打开 OutlookTray，确认「关闭时最小化到托盘」已勾选。
-2. 等新版 Outlook 的邮件主页加载完成，点击主窗口右上角的 **×**。
-3. 确认任务栏上的窗口已收起，再双击托盘中的 **Outlook** 图标恢复窗口。
+1. Open OutlookTray and check **Minimize to tray on close**.
+2. Wait for the Outlook inbox to load, then click **×** on the main window.
+3. Check that the taskbar window disappears. Double-click the Outlook tray icon to restore it.
 
 <details>
-<summary>常见问题与兼容性</summary>
+<summary>Troubleshooting and compatibility</summary>
 
-`Alt+F4` 仍由 Outlook 处理。登录时自动启动 Outlook 可能短暂显示窗口。不同版本的 Outlook 窗口布局可能有差异，可使用下方的 `--check` 检查主窗口识别情况。
+Outlook handles `Alt+F4` normally. Its window may briefly appear at sign-in. Window layouts can vary between Outlook versions. Use `--check` below to test detection.
 
-| 现象 | 建议 |
+| Symptom | What to check |
 | --- | --- |
-| 点击 **×** 后仍有任务栏窗口 | 确认工具仍在运行，恢复主窗口并等待邮件主页加载完成后重试 |
-| **—** 能隐藏，**×** 却关闭了窗口 | 确认任务管理器中有 OutlookTray，等待邮件主页加载完成，再运行下方的窗口检查 |
-| 登录后 Outlook 没有自动打开 | 检查是否已有后台 `olk.exe`，以及 `%LOCALAPPDATA%\Microsoft\WindowsApps\olk.exe` 启动别名是否可用 |
-| 登录后 Outlook 自行弹出 | 检查是否还配置了其他 Outlook 自启入口。工具会跳过已运行的 Outlook |
-| 规则移到其他文件夹的邮件没有通知 | 托盘驻留不会改变 Outlook 的邮件通知机制 |
+| The window stays on the taskbar after clicking **×** | Make sure OutlookTray is running, restore Outlook and wait for the inbox to finish loading. |
+| Minimize works but **×** closes the window | Check Task Manager for OutlookTray and run the window check below. |
+| Outlook does not launch at sign-in | Check for a background `olk.exe` process and verify the `%LOCALAPPDATA%\Microsoft\WindowsApps\olk.exe` alias. |
+| Outlook appears at sign-in | Check other startup entries. OutlookTray skips an existing Outlook process. |
+| Messages moved by rules produce no alerts | Hiding the window doesn't change Outlook's mail notification behavior. |
 
 </details>
 
 <details>
-<summary>升级、移动、卸载与配置位置</summary>
+<summary>Upgrades, moving the app and uninstalling</summary>
 
-安装版可直接覆盖升级。移动或重命名绿色版前，请先关闭自启动，再从新位置运行并重新启用。两个版本共用当前用户的配置。
+Run a newer installer to upgrade. Before moving or renaming the portable EXE, disable sign-in startup. Run the EXE from its new location and enable startup again. Both editions share your preferences.
 
-从 Windows 的「已安装的应用」卸载时，会移除本程序的自启动项和快捷方式，保留个人偏好。
+Uninstalling from Windows **Installed apps** removes the startup entry and shortcut, keeping your preferences.
 
-- 配置文件为 `%LOCALAPPDATA%\OutlookTray\settings.json`。
-- 登录启动项位于 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`，值名为 `OutlookTray`，内容是程序完整路径及 `--startup` 参数。
+- Settings file: `%LOCALAPPDATA%\OutlookTray\settings.json`
+- Startup entry: `OutlookTray` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, containing the executable path and `--startup`.
 
 </details>
 
 <details>
-<summary>命令行参数与窗口检查</summary>
+<summary>Command line and window detection</summary>
 
-| 参数 | 行为 |
+| Argument | Behavior |
 | --- | --- |
-| 无参数或 `--settings` | 打开设置，后台已运行时唤出同一实例 |
-| `--background` | 仅启动后台监测 |
-| `--stop` | 退出后台实例，保留自启设置 |
-| `--enable` | 注册登录自启，并在工具尚未运行时启动它 |
-| `--startup` | 登录时使用，额外执行一次延迟启动流程 |
-| `--disable` | 移除登录启动项并通知常驻实例退出 |
-| `--check` | 仅检查窗口识别和标题栏按钮，不启动常驻实例，不修改设置 |
+| None or `--settings` | Open settings in the current instance or start one. |
+| `--background` | Start monitoring without opening settings. |
+| `--stop` | Exit without changing startup preferences. |
+| `--enable` | Enable sign-in startup and start the utility if needed. |
+| `--startup` | Run the sign-in sequence, including the optional delayed Outlook launch. |
+| `--disable` | Remove the startup entry and quit. |
+| `--check` | Test window and title bar detection without changing settings or starting a background instance. |
 
-同一 Windows 会话只保留一个常驻实例。安装版、绿色版和改名后的 EXE 共用固定的实例标识。再次双击会唤起已运行实例的设置窗口，再运行 `--startup` 不会重新触发倒计时。
+Only one instance runs per Windows session, even across editions and renamed EXEs. Running `--startup` again does not restart the countdown.
 
-### 检查主窗口识别
+### Test window detection
 
-打开新版 Outlook 的邮件主页，确保标题栏三个按钮均可见且未被遮挡。从源码构建后，在项目根目录运行以下命令，查看退出码。
+Open the inbox and leave all three title bar buttons unobstructed. After building from source, run these commands from the repository root.
 
 ```powershell
 dotnet .\bin\Release\net10.0-windows\OutlookTray.dll --check
 $LASTEXITCODE
 ```
 
-| 退出码 | 含义 |
+| Exit code | Meaning |
 | --- | --- |
-| `0` | 已识别主窗口，三个按钮中只有关闭按钮命中拦截条件 |
-| `1` | 程序出现异常，请查看错误提示 |
-| `2` | 未识别可见的 Outlook 邮件主窗口 |
-| `3` | 无法读取标题栏按钮区域 |
-| `4` | 按钮命中结果不符，可能被遮挡或界面布局已改变 |
+| `0` | The main window was detected and only the close button matched. |
+| `1` | An error occurred. Check the message. |
+| `2` | No visible Outlook inbox window was detected. |
+| `3` | The title bar button area could not be read. |
+| `4` | The hit test failed. Check for overlapping windows or a changed layout. |
 
-检查不会实际点击按钮。要验证完整行为，请分别测试主窗口关闭、托盘恢复和独立邮件窗口关闭。
+The check never clicks a button. Test closing, restoring and closing separate mail windows manually.
 
 </details>
 
 <details>
-<summary>从源码构建与发布</summary>
+<summary>Build and release</summary>
 
-在 Windows 上安装支持 .NET 10 的 SDK，在项目根目录打开 PowerShell 并运行以下命令。
+On Windows, install the .NET 10 SDK and run this command in PowerShell from the repository root.
 
 ```powershell
 dotnet build .\OutlookTray.csproj -c Release
 ```
 
-### 安装包与自动发布
+To build both editions, install Inno Setup 6.7 and run `.\Build-Setup.ps1 -Version 1.0.0` in PowerShell 7. Use `-Compiler` to specify ISCC.exe. The single-file app is in `bin\app`. Distribution files and checksums are in `bin\dist`. When updating the runtime dependency, update both the Microsoft URL and SHA-256 hash in `OutlookTray.iss`.
 
-本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。单文件程序在 `bin\app`，安装包和校验文件在 `bin\dist`。更新运行时依赖时须同步修改 `OutlookTray.iss` 中的微软安装器地址与 SHA-256。
-
-GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签后，工作流会构建绿色版和安装版，并用构建时生成的 `.sha256` 文件校验两个 EXE。校验通过后，GitHub Release 仅上传两个 EXE 和包含 SHA-256 校验值的备用更新清单 `update.json`。只有发布任务获得仓库内容写权限。
+Run **Build and release** manually for test artifacts. Pushing a tag such as `v1.0.0` builds both editions and verifies them against the generated checksums. The release contains two EXEs and `update.json` with SHA-256 hashes. Only the publish job has write access to repository contents.
 
 </details>

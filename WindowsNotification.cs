@@ -106,7 +106,7 @@ internal sealed class WindowsNotification : IDisposable
             var xml = Keep(RoActivateInstance(xmlClass.Value, out var instance), instance);
             var io = Query(xml, "6cd0e74e-ee65-4489-9ebf-ca43e87ba637"); // IXmlDocumentIO
             using var text = new HString($"<toast><visual><binding template=\"ToastGeneric\">" +
-                $"<text>OutlookTray {version} 可用</text><text>点击打开设置，查看新版本。</text></binding></visual></toast>");
+                $"<text>{UiText.Format("ReleaseTitle", version)}</text><text>{UiText.Get("Notification")}</text></binding></visual></toast>");
             Call(io, First, text.Value); // LoadXml
             var doc = Query(xml, "f7f3a506-1e87-42d6-bcfb-b8c809fa5494"); // IXmlDocument
             var factory = Factory("Windows.UI.Notifications.ToastNotification", "04124b20-82c6-4229-b109-fd9ed4662b53");

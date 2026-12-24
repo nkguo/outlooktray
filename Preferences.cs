@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace OutlookTray;
 
 internal sealed record Preferences(bool LaunchOutlook = true, int DelaySeconds = 5,
-    bool CloseToTray = true, bool MinimizeToTray = true, bool HideTrayIcon = false)
+    bool CloseToTray = true, bool MinimizeToTray = true, bool HideTrayIcon = false, string Language = "auto")
 {
     private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private static readonly string DirectoryPath = Path.Combine(
@@ -36,7 +36,11 @@ internal sealed record Preferences(bool LaunchOutlook = true, int DelaySeconds =
         try
         {
             var value = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(FilePath));
-            if (value is not null) return value with { DelaySeconds = Math.Clamp(value.DelaySeconds, 0, 120) };
+            if (value is not null) return value with
+            {
+                DelaySeconds = Math.Clamp(value.DelaySeconds, 0, 120),
+                Language = value.Language is "zh" or "en" ? value.Language : "auto"
+            };
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
