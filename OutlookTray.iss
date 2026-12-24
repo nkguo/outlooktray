@@ -182,10 +182,14 @@ begin
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Code: Integer;
 begin
   if Step = usUninstall then
   begin
     StopRunning;
+    if HasDesktopRuntime then
+      Exec(ExpandConstant('{app}\{#AppExe}'), '--remove-notifications', '', SW_HIDE, ewWaitUntilTerminated, Code);
     RemoveStartup;
   end;
 end;

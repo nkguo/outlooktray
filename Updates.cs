@@ -31,6 +31,7 @@ internal static class Updates
     private static readonly string Folder = Path.GetDirectoryName(Exe)!;
     private static Task<Release?>? pending;
     internal static Release? Available { get; private set; }
+    private static bool manuallyChecked;
 
     internal static event Action? Changed;
 
@@ -44,8 +45,22 @@ internal static class Updates
             string.Equals(Path.Combine(path, "OutlookTray.exe"), Exe, StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static async Task<Release?> CheckAfterStartupAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(30));
+        if (manuallyChecked) return null;
+        var release = await CheckLatestAsync();
+        return manuallyChecked ? null : release;
+    }
+
+    internal static Task<Release?> CheckAsync()
+    {
+        manuallyChecked = true;
+        return CheckLatestAsync();
+    }
+
     // Called on the UI thread. A manual check can join the startup request.
-    internal static async Task<Release?> CheckAsync()
+    private static async Task<Release?> CheckLatestAsync()
     {
         var request = pending ??= FetchAsync();
         try

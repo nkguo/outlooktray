@@ -34,6 +34,11 @@ internal static class Program
         try
         {
             if (args is ["--check"]) return Check();
+            if (args is ["--remove-notifications"])
+            {
+                WindowsNotification.Uninstall();
+                return 0;
+            }
             if (args is ["--updated", var parent, var nonce] && int.TryParse(parent, out int pid) &&
                 pid > 0 && Guid.TryParseExact(nonce, "N", out var id))
             {
@@ -57,9 +62,10 @@ internal static class Program
                 }
                 return 0;
             }
-            bool show = args is [] or ["--settings"];
+            bool activated = Array.Exists(args, arg => arg == WindowsNotification.ActivationArgument);
+            bool show = args is [] or ["--settings"] || activated;
             if (args is ["--enable"]) Preferences.SetStartup(true);
-            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OutlookTray.Settings");
+            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, WindowsNotification.SettingsEvent);
             using var instance = new Mutex(false, InstanceName, out bool first);
             using var shared = MemoryMappedFile.CreateOrOpen(InstanceName + ".Pid", sizeof(int));
             using var owner = shared.CreateViewAccessor(0, sizeof(int));
@@ -105,6 +111,23 @@ internal static class Program
                     if (e.Button == MouseButtons.Left) OpenSettings();
                 };
                 tray = notification;
+                using var reminders = new WindowsNotification();
+
+                async void CheckWhenReady(object? sender, EventArgs e)
+                {
+                    Application.Idle -= CheckWhenReady;
+                    try
+                    {
+                        var release = await Updates.CheckAfterStartupAsync();
+                        if (release == null || args is not ["--startup"] || tray == null) return;
+
+                        reminders.Show(release.Version);
+                    }
+                    catch (Exception ex)
+                    {
+                        Trace.WriteLine(ex.Message);
+                    }
+                }
                 using var timer = new System.Windows.Forms.Timer { Interval = 200 };
                 timer.Tick += (_, _) =>
                 {
@@ -112,7 +135,7 @@ internal static class Program
                     else if (open.WaitOne(0)) OpenSettings();
                 };
                 timer.Start();
-                System.Windows.Forms.Application.Idle += CheckOnStartup;
+                Application.Idle += CheckWhenReady;
                 new Thread(Watch) { IsBackground = true }.Start();
                 if (show) OpenSettings();
                 if (args is ["--startup"] && options.LaunchOutlook)
@@ -133,13 +156,6 @@ internal static class Program
             MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-    }
-
-    private static async void CheckOnStartup(object? sender, EventArgs e)
-    {
-        Application.Idle -= CheckOnStartup;
-        try { await Updates.CheckAsync(); }
-        catch (Exception) { /* Network failures are only shown for manual checks. */ }
     }
 
     internal static void Exit()
