@@ -221,9 +221,22 @@ internal partial class SettingsWindow : Window
         download = cancellation;
         CheckButton.IsEnabled = false;
         ShowPrompt($"正在下载 {release.Version}", "下载完成后将校验文件并自动更新。", "取消下载");
+        DownloadPanel.Visibility = Visibility.Visible;
+        DownloadBar.Value = 0;
+        DownloadPercent.Text = "0%";
+        DownloadInfo.Text = "正在连接…";
+        var progress = new Progress<DownloadProgress>(item =>
+        {
+            if (download != cancellation || cancellation.IsCancellationRequested) return;
+            int percent = (int)(item.Received * 100L / release.Size);
+            DownloadBar.Value = percent;
+            DownloadPercent.Text = $"{percent}%";
+            DownloadInfo.Text = $"{item.Host}   ·   {item.Received / 1024d:N0} / {release.Size / 1024d:N0} KB";
+            PromptTitle.Text = percent == 100 ? "正在校验文件" : $"正在下载 {release.Version}";
+        });
         try
         {
-            var data = await Updates.DownloadAsync(release, (DownloadSource)SourceList.SelectedIndex, cancellation.Token);
+            var data = await Updates.DownloadAsync(release, (DownloadSource)SourceList.SelectedIndex, progress, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             Updates.Install(release, data);
             Program.Exit();
@@ -246,6 +259,7 @@ internal partial class SettingsWindow : Window
     {
         previousFocus = Keyboard.FocusedElement;
         DialogCard.Width = 356;
+        DownloadPanel.Visibility = Visibility.Collapsed;
         ReleaseDetails.Visibility = Visibility.Collapsed;
         Dismiss.Content = "取消";
         BodyScroll.ScrollToTop();
@@ -279,7 +293,7 @@ internal partial class SettingsWindow : Window
 
     private void PromptKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
+        if (e.Key != Key.Escape || SourceList.IsDropDownOpen) return;
         e.Handled = true;
         DismissPrompt(sender, e);
     }

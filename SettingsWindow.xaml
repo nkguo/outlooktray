@@ -157,6 +157,81 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="DownloadSourceItem" TargetType="ComboBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border Name="Row" Background="Transparent" CornerRadius="6" Padding="10,0" Height="30">
+                            <DockPanel VerticalAlignment="Center">
+                                <Path Name="Check" DockPanel.Dock="Right" Visibility="Hidden" Stroke="#1765BC"
+                                      Data="M1,6 L5,10 13,2" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+                                <ContentPresenter />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#EAF3FF" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="#1765BC" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#DFEDFD" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="SourcePicker" TargetType="ComboBox">
+            <Grid>
+                <Border Name="Face" Background="White" BorderBrush="#D6DFEA" BorderThickness="1" CornerRadius="8">
+                    <DockPanel Margin="12,0" VerticalAlignment="Center">
+                        <Path Name="Arrow" DockPanel.Dock="Right" Stroke="#52677D" StrokeThickness="1.6"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Data="M1,1 L5,5 9,1" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" />
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" />
+                    </DockPanel>
+                </Border>
+                <ToggleButton Focusable="False" ClickMode="Press"
+                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border Background="Transparent" />
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <Popup Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                       IsOpen="{TemplateBinding IsDropDownOpen}" HorizontalOffset="-8" VerticalOffset="-4"
+                       PopupAnimation="Fade">
+                    <Border Margin="8" Padding="4" Background="White" BorderBrush="#D6DFEA"
+                            BorderThickness="1" CornerRadius="10" Width="{TemplateBinding ActualWidth}">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#20364E" ShadowDepth="2" BlurRadius="10" Opacity="0.17" />
+                        </Border.Effect>
+                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Face" Property="Background" Value="#F5F9FF" />
+                    <Setter TargetName="Face" Property="BorderBrush" Value="#A8C9F1" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter TargetName="Face" Property="BorderBrush" Value="#699FE5" />
+                </Trigger>
+                <Trigger Property="IsDropDownOpen" Value="True">
+                    <Setter TargetName="Face" Property="BorderBrush" Value="#1765BC" />
+                    <Setter TargetName="Arrow" Property="RenderTransform">
+                        <Setter.Value><RotateTransform Angle="180" /></Setter.Value>
+                    </Setter>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
     </Window.Resources>
     <Grid>
         <StackPanel Name="Editor" Margin="24,20">
@@ -273,6 +348,23 @@
                         <ScrollViewer Name="BodyScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0" Focusable="False">
                             <TextBlock Name="PromptBody" Foreground="#52677D" TextWrapping="Wrap" LineHeight="23" />
                         </ScrollViewer>
+                        <StackPanel Name="DownloadPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                            <ProgressBar Name="DownloadBar" Height="6" Maximum="100" AutomationProperties.Name="下载进度">
+                                <ProgressBar.Template>
+                                    <ControlTemplate TargetType="ProgressBar">
+                                        <Grid Name="PART_Track">
+                                            <Border Background="#E3EBF5" CornerRadius="3" />
+                                            <Border Name="PART_Indicator" Background="#1765BC" CornerRadius="3"
+                                                    HorizontalAlignment="Left" />
+                                        </Grid>
+                                    </ControlTemplate>
+                                </ProgressBar.Template>
+                            </ProgressBar>
+                            <DockPanel Margin="0,7,0,0">
+                                <TextBlock Name="DownloadPercent" DockPanel.Dock="Right" Foreground="#1765BC" FontWeight="SemiBold" />
+                                <TextBlock Name="DownloadInfo" Foreground="#52677D" FontSize="12" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
                         <StackPanel Name="ReleaseDetails" Visibility="Collapsed" Margin="0,12,0,0">
                             <Border Background="#F3F6FA" CornerRadius="8" Padding="12,10">
                                 <ScrollViewer Name="NotesScroll" VerticalScrollBarVisibility="Auto" MaxHeight="116">
@@ -281,7 +373,9 @@
                             </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <TextBlock Text="下载来源" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <ComboBox Name="SourceList" SelectedIndex="0" MinWidth="190" Padding="8,4"
+                                <ComboBox Name="SourceList" SelectedIndex="0" Width="202" Height="32" FontSize="13"
+                                          Template="{StaticResource SourcePicker}" ItemContainerStyle="{StaticResource DownloadSourceItem}"
+                                          FocusVisualStyle="{x:Null}" Foreground="#20364E"
                                           AutomationProperties.Name="下载来源">
                                     <ComboBoxItem Content="自动（优先直连）" />
                                     <ComboBoxItem Content="GitHub 直连" />

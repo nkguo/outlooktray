@@ -16,6 +16,7 @@ internal enum DownloadSource
 { Auto, Direct, GhProxy, GhFast, GhProxyNet }
 
 internal record Release(Version Version, string Notes, string Url, int Size, string Hash, bool Setup);
+internal readonly record struct DownloadProgress(string Host, int Received);
 
 internal static class Updates
 {
@@ -122,7 +123,7 @@ internal static class Updates
     }
 
     internal static async Task<byte[]> DownloadAsync(Release release, DownloadSource source,
-        CancellationToken token)
+        IProgress<DownloadProgress> progress, CancellationToken token)
     {
         string[] prefixes = source switch
         {
@@ -138,25 +139,46 @@ internal static class Updates
             bool last = i == prefixes.Length - 1;
             try
             {
-                return await GetVerifiedAsync(release, prefixes[i] + release.Url, last ? 60 : 12, token)
+                return await GetVerifiedAsync(release, new Uri(prefixes[i] + release.Url), last ? 60 : 12, progress, token)
                     .ConfigureAwait(false);
             }
             catch (Exception e) when (!last && !token.IsCancellationRequested &&
-                e is HttpRequestException or OperationCanceledException or InvalidDataException)
+                e is HttpRequestException or OperationCanceledException or InvalidDataException or IOException)
             {
                 // Ignore and try the next prefix.
             }
         }
     }
 
-    private static async Task<byte[]> GetVerifiedAsync(Release release, string url, int seconds, CancellationToken token)
+    private static async Task<byte[]> GetVerifiedAsync(Release release, Uri url, int seconds,
+        IProgress<DownloadProgress> progress, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
-        using var response = await Client.GetAsync(url, timeout.Token).ConfigureAwait(false);
+        progress.Report(new(url.Host, 0));
+        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+            .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        byte[] data = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
-        if (data.Length != release.Size ||
+        if (response.Content.Headers.ContentLength is long length && length != release.Size)
+            throw new InvalidDataException(UpdateErrors.Integrity);
+
+        using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        byte[] data = new byte[release.Size];
+        int received = 0, lastPercent = 0;
+        while (received < data.Length)
+        {
+            var buffer = data.AsMemory(received, Math.Min(32768, data.Length - received));
+            int count = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
+            if (count == 0) throw new InvalidDataException(UpdateErrors.Integrity);
+            received += count;
+            int percent = (int)(received * 100L / data.Length);
+            if (percent > lastPercent)
+            {
+                lastPercent = percent;
+                progress.Report(new(url.Host, received));
+            }
+        }
+        if (await stream.ReadAsync(new byte[1], timeout.Token).ConfigureAwait(false) != 0 ||
             !Convert.ToHexString(SHA256.HashData(data)).Equals(release.Hash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(UpdateErrors.Integrity);
         return data;
