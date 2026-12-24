@@ -148,6 +148,6 @@ dotnet build .\OutlookTray.csproj -c Release
 
 本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。单文件程序在 `bin\app`，安装包和校验文件在 `bin\dist`。更新运行时依赖时须同步修改 `OutlookTray.iss` 中的微软安装器地址与 SHA-256。
 
-GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签会构建并校验绿色版和安装版，在同一个 GitHub Release 中附上两个 EXE、各自的 SHA-256 文件和备用更新清单 `update.json`。只有发布任务获得仓库内容写权限。
+GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签后，工作流会构建绿色版和安装版，并用构建时生成的 `.sha256` 文件校验两个 EXE。校验通过后，GitHub Release 仅上传两个 EXE 和包含 SHA-256 校验值的备用更新清单 `update.json`。只有发布任务获得仓库内容写权限。
 
 </details>

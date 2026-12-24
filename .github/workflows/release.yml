@@ -74,4 +74,4 @@ jobs:
               "body": pathlib.Path("notes.md").read_text(), "assets": assets
           }))
           PY
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md *.exe *.sha256 update.json
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md *.exe update.json
