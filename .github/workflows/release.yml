@@ -1,0 +1,77 @@
+name: Build and release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Test version (x.y.z)'
+        required: true
+        default: '1.0.0'
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build portable EXE and x64 installer
+        shell: pwsh
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME.Substring(1) } else { $env:MANUAL_VERSION }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected x.y.z' }
+          $installer = Join-Path $env:RUNNER_TEMP 'inno.exe'
+          $folder = Join-Path $env:RUNNER_TEMP 'Inno'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { throw 'Inno Setup checksum mismatch' }
+          $proc = Start-Process $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /DIR=`"$folder`""
+          if ($proc.ExitCode) { throw 'Inno Setup installation failed' }
+          .\Build-Setup.ps1 -Version $version -Compiler "$folder\ISCC.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OutlookTray-x64
+          path: |
+            bin/dist/OutlookTray-*-Setup-x64.exe*
+            bin/dist/OutlookTray-*-Portable-x64.exe*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OutlookTray-x64
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for kind in Portable Setup; do
+            asset="OutlookTray-${GITHUB_REF_NAME#v}-$kind-x64.exe"
+            test -s "$asset"
+            sha256sum --check "$asset.sha256"
+          done
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body > notes.md
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          assets = [{"name": p.name, "size": p.stat().st_size,
+                     "digest": "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()}
+                    for p in pathlib.Path(".").glob("*.exe")]
+          pathlib.Path("update.json").write_text(json.dumps({
+              "tag_name": os.environ["GITHUB_REF_NAME"], "draft": False, "prerelease": False,
+              "body": pathlib.Path("notes.md").read_text(), "assets": assets
+          }))
+          PY
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md *.exe *.sha256 update.json

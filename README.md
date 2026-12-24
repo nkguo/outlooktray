@@ -1,53 +1,81 @@
-# OutlookTray
+<p align="center">
+  <img src="./.github/logo.png" width="96" height="96" alt="OutlookTray 图标">
+</p>
 
-让 Windows 11 上的新版 Outlook 在点击主窗口 **×** 或 **—** 时最小化到系统托盘。双击 Outlook 原有的托盘图标即可恢复窗口。
+<h1 align="center">OutlookTray</h1>
 
-仅适用于新版 Outlook，不支持经典版 Outlook。
+<p align="center">
+  关掉新版 Outlook 的主窗口，让它留在系统托盘。<br>
+  需要看邮件时，双击 Outlook 图标即可回来。
+</p>
 
-## 快速开始
+<p align="center">
+  <a href="https://github.com/nkguo/outlooktray/releases"><strong>下载 OutlookTray</strong></a>
+  · <a href="#安装与首次使用">安装指南</a>
+  · <a href="https://github.com/nkguo/outlooktray/issues">反馈问题</a>
+  · <a href="./LICENSE">MIT 许可</a>
+</p>
 
-1. 确认新版 Outlook 已完成首次登录。无须更改「最小化时隐藏」选项。
-2. 确认已安装 **.NET 10 桌面运行时**。如果项目中还没有 `bin\Release\net10.0-windows\OutlookTray.exe`，请先按下文的「从源码构建」生成程序。
-3. 双击 [Enable.cmd](Enable.cmd)。工具立即在后台运行，并为当前用户注册登录自启。
-4. **首次启用后，请手动打开 Outlook**，等邮件主页加载完成，再点击右上角 **×**。窗口应从任务栏隐藏，双击通知区域中的 Outlook 图标即可恢复。图标可能收在 **∧** 菜单中。
+---
 
-## 日常使用
+OutlookTray 是一款适用于 Windows 的轻量工具，专为**新版 Outlook** 设计。默认情况下，点击邮件主窗口的 **×** 或 **最小化**，窗口就会从任务栏收起，Outlook 继续在后台运行。独立阅读和写邮件窗口保留原有行为。
 
-| 操作 | 结果 |
+无需手动勾选 Outlook 的「最小化时隐藏」。OutlookTray 不读写 Outlook 配置，不修改账户、邮件规则或通知设置，也不记录邮件内容。
+
+## 窗口与托盘
+
+| 想做什么 | 怎么操作 |
 | --- | --- |
-| 左键单击主窗口 **×** | 工具向 Outlook 发送原生最小化命令 |
-| 点击主窗口 **—** | 正常最小化，若仍在任务栏则由工具隐藏 |
-| 关闭独立阅读窗口或写邮件窗口 | 由 Outlook 正常处理，包括未保存草稿提示 |
-| 按 `Alt+F4` | 由 Outlook 正常处理关闭请求 |
-| 退出后重新打开 Outlook | 工具重新识别主窗口，手动打开的窗口保持显示 |
+| 收起 Outlook | 点击主窗口的 **×** 或 **最小化**。两种行为可在设置中分别开关。 |
+| 恢复邮件主窗口 | 双击系统托盘中的 **Outlook** 原生图标。找不到时，先展开任务栏右侧的 **∧**。 |
+| 打开工具设置 | 双击 **OutlookTray** 图标，或右键选择 **设置**。再次运行程序也能打开同一个设置窗口。 |
+| 只保留 Outlook 图标 | 右键点击 OutlookTray，选择 **隐藏托盘图标**。要恢复图标，重新打开设置并取消勾选隐藏选项。 |
+| 退出工具 | 在设置中点击 **退出工具** 并确认，或从托盘菜单直接退出。Outlook 会继续运行。 |
 
-**登录时的 5 秒延迟只适用于 Outlook。** OutlookTray 启动后立即开始识别窗口，另一个线程等待约 5 秒。等待期间每隔约 250 毫秒检查一次。只要检测到当前会话已有 `olk.exe`，包括后台进程，就取消本次自动启动和隐藏。
+**设置即时生效。** 勾选或取消勾选复选框后无需额外操作。「重置」会重新读取当前配置。关闭设置窗口后，工具仍在后台运行。
 
-如果等待结束时仍未检测到 Outlook，工具会请求以最小化方式启动它，并在约 30 秒内尝试识别本次启动的邮件主页。已最小化的主页直接进入隐藏检查，不主动还原。启动时仍可能短暂闪现。工具不会在用户退出 Outlook 后反复拉起它。
+### 登录后自动收起 Outlook
 
-## 停用、移动或升级
+勾选 **开启自启动**，再勾选 **开机启动并最小化到托盘**。下次登录 Windows 时，OutlookTray 会立即运行，默认等待 **5 秒** 再启动 Outlook。延迟可设为 0–120 秒。
 
-双击 [Disable.cmd](Disable.cmd) 停止 OutlookTray 并删除当前用户的登录启动项。Outlook 会继续运行，可双击原生托盘图标恢复。
+如果等待期间手动打开了 Outlook，或已有 Outlook 后台进程，工具会跳过这次自动启动和隐藏。主动退出 Outlook 后，工具不会反复拉起它。稍后手动打开时，主窗口会正常显示。
 
-移动项目或重新构建前先停用工具，避免旧路径失效或可执行文件被占用。完成后在新目录双击 `Enable.cmd` 重新启用。
+> [!TIP]
+> 想让 **×** 收到托盘、**最小化** 留在任务栏？保留「关闭时最小化到托盘」，同时关闭工具的「最小化时托盘显示」和 Outlook 自带的「最小化时隐藏」。
 
-## 工具会修改哪些设置
+## 安装与首次使用
 
-### Windows 登录启动项
+请先安装并登录**新版 Outlook**。经典版 Outlook 不适用。需要 x64 桌面版 Windows 10 1809（内部版本 17763）或更高版本，推荐 Windows 11。
 
-`Enable.cmd` 在以下注册表位置写入名为 `OutlookTray` 的值，内容为当前可执行文件的完整路径和 `--startup` 参数。
+### 选择下载版本
 
-```text
-HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
-```
+在 [GitHub Releases](https://github.com/nkguo/outlooktray/releases) 的 **Assets** 中，按文件名末尾选择一个版本即可。
 
-### Outlook 窗口处理
+| 版本 | 文件名结尾 | 如何使用 |
+| --- | --- | --- |
+| **安装版（推荐）** | `-Setup-x64.exe` | 运行安装向导。安装完成后，从开始菜单打开 **OutlookTray 设置**。 |
+| **单文件绿色版** | `-Portable-x64.exe` | 将 EXE 放到固定目录，双击运行。无需安装 OutlookTray。 |
 
-工具不读写 Outlook 配置，也不操作托盘菜单。它只把已识别的主窗口的关闭按钮转换为最小化。主窗口最小化后，工具等待约 100 毫秒，若窗口仍可见且保持最小化，则调用 Windows 的 `SW_HIDE` 隐藏。已由 Outlook 隐藏或已恢复的窗口会跳过。正常运行时通过主界面搜索控件识别主窗口。登录启动时，若最小化导致控件不可见，还会检查本次启动的进程、主窗口句柄和中英文邮件主页标题。
+两个版本都需要 **.NET 10 Desktop Runtime x64**。安装版会自动检测，缺少时从微软在线下载并校验 SHA-256，安装运行时可能需要管理员权限。绿色版用户请先安装 [微软 .NET 10 下载页](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 中的 **.NET Desktop Runtime → Windows x64**。
 
-工具不修改邮件规则、通知选项或账户设置，也不记录鼠标点击或邮件内容。
+### 检查与安装更新
 
-## 常见问题
+标题下方显示当前版本。每次启动 OutlookTray 时，工具会在后台检查 GitHub 上的最新正式版。发现更新后，左下角会显示 **有新版本** 和下载图标。也可以点击 **检查新版本** 手动检查。
+
+打开更新详情可查看发布说明、版本和文件大小。选择 **稍后** 会保留提醒。点击 **更新并重启** 后，安装版会在原目录升级，绿色版会替换原 EXE 并保留文件名。重启的只有 OutlookTray，Outlook 会继续运行。
+
+默认先从 GitHub 下载，失败后依次尝试第三方加速服务 gh-proxy.com、ghfast.top 和 ghproxy.net。也可以在详情中指定直连或某个镜像。版本信息和 SHA-256 校验值仅从 GitHub 官方接口或发布页的 `update.json` 读取。两者都不可用时，请稍后重试。校验不通过的文件不会执行。
+
+### 第一次使用
+
+1. 打开 OutlookTray，确认「关闭时最小化到托盘」已勾选。
+2. 等新版 Outlook 的邮件主页加载完成，点击主窗口右上角的 **×**。
+3. 确认任务栏上的窗口已收起，再双击托盘中的 **Outlook** 图标恢复窗口。
+
+<details>
+<summary>常见问题与兼容性</summary>
+
+`Alt+F4` 仍由 Outlook 处理。登录时自动启动 Outlook 可能短暂显示窗口。不同版本的 Outlook 窗口布局可能有差异，可使用下方的 `--check` 检查主窗口识别情况。
 
 | 现象 | 建议 |
 | --- | --- |
@@ -57,21 +85,28 @@ HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
 | 登录后 Outlook 自行弹出 | 检查是否还配置了其他 Outlook 自启入口。工具会跳过已运行的 Outlook |
 | 规则移到其他文件夹的邮件没有通知 | 托盘驻留不会改变 Outlook 的邮件通知机制 |
 
-## 从源码构建
+</details>
 
-在 Windows 上安装支持 .NET 10 的 SDK，在项目根目录打开 PowerShell 并运行以下命令。
+<details>
+<summary>升级、移动、卸载与配置位置</summary>
 
-```powershell
-dotnet build .\OutlookTray.csproj -c Release
-```
+安装版可直接覆盖升级。移动或重命名绿色版前，请先关闭自启动，再从新位置运行并重新启用。两个版本共用当前用户的配置。
 
-两个启停脚本都使用 `bin\Release\net10.0-windows\OutlookTray.exe`。请保留同目录的运行文件。
+从 Windows 的「已安装的应用」卸载时，会移除本程序的自启动项和快捷方式，保留个人偏好。
 
-### 命令行参数
+- 配置文件为 `%LOCALAPPDATA%\OutlookTray\settings.json`。
+- 登录启动项位于 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`，值名为 `OutlookTray`，内容是程序完整路径及 `--startup` 参数。
+
+</details>
+
+<details>
+<summary>命令行参数与窗口检查</summary>
 
 | 参数 | 行为 |
 | --- | --- |
-| 无参数 | 运行工具并监测主窗口，不注册自启，也不启动 Outlook |
+| 无参数或 `--settings` | 打开设置，后台已运行时唤出同一实例 |
+| `--background` | 仅启动后台监测 |
+| `--stop` | 退出后台实例，保留自启设置 |
 | `--enable` | 注册登录自启，并在工具尚未运行时启动它 |
 | `--startup` | 登录时使用，额外执行一次延迟启动流程 |
 | `--disable` | 移除登录启动项并通知常驻实例退出 |
@@ -81,7 +116,7 @@ dotnet build .\OutlookTray.csproj -c Release
 
 ### 检查主窗口识别
 
-打开新版 Outlook 的邮件主页，确保标题栏三个按钮均可见且未被遮挡。在项目根目录运行以下命令，查看退出码。
+打开新版 Outlook 的邮件主页，确保标题栏三个按钮均可见且未被遮挡。从源码构建后，在项目根目录运行以下命令，查看退出码。
 
 ```powershell
 dotnet .\bin\Release\net10.0-windows\OutlookTray.dll --check
@@ -97,3 +132,22 @@ $LASTEXITCODE
 | `4` | 按钮命中结果不符，可能被遮挡或界面布局已改变 |
 
 检查不会实际点击按钮。要验证完整行为，请分别测试主窗口关闭、托盘恢复和独立邮件窗口关闭。
+
+</details>
+
+<details>
+<summary>从源码构建与发布</summary>
+
+在 Windows 上安装支持 .NET 10 的 SDK，在项目根目录打开 PowerShell 并运行以下命令。
+
+```powershell
+dotnet build .\OutlookTray.csproj -c Release
+```
+
+### 安装包与自动发布
+
+本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。单文件程序在 `bin\app`，安装包和校验文件在 `bin\dist`。更新运行时依赖时须同步修改 `OutlookTray.iss` 中的微软安装器地址与 SHA-256。
+
+GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签会构建并校验绿色版和安装版，在同一个 GitHub Release 中附上两个 EXE、各自的 SHA-256 文件和备用更新清单 `update.json`。只有发布任务获得仓库内容写权限。
+
+</details>

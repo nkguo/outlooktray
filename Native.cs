@@ -4,6 +4,10 @@ using System.Text;
 
 internal static class Native
 {
+    [DllImport("user32")]
+    internal static extern bool AllowSetForegroundWindow(int processId);
+    [DllImport("user32")]
+    internal static extern bool SetForegroundWindow(nint window);
     internal const int Hide = 0;
     internal const int Owner = 4;
     [DllImport("user32")]

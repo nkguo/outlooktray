@@ -8,4 +8,8 @@
     <Nullable>enable</Nullable>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SingleFile" Value="true" Condition="'$(PublishSingleFile)' == 'true'" />
+    <Resource Include="OutlookTray.ico" />
+  </ItemGroup>
 </Project>

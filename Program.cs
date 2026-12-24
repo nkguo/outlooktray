@@ -1,4 +1,3 @@
-using Microsoft.Win32;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -11,7 +10,9 @@ using static Native;
 
 internal static class Program
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private static volatile Preferences options = new();
+    private static SettingsWindow? settings;
+    private static NotifyIcon? tray;
     private const string Host = "Outlook Host", Caption = "WebViewCaptionButton";
     private const int MouseLL = 14, LeftDown = 0x201, LeftUp = 0x202;
     private const int Root = 2, HitTest = 0x84, AbortIfHung = 2, CloseButton = 20;
@@ -28,35 +29,91 @@ internal static class Program
         try
         {
             if (args is ["--check"]) return Check();
-            using var stop = new EventWaitHandle(false, EventResetMode.AutoReset,
-                @"Local\OutlookTray.Stop", out bool first);
-            if (args is ["--disable"])
+            if (args is ["--updated", var parent, var nonce] && int.TryParse(parent, out int pid) &&
+                pid > 0 && Guid.TryParseExact(nonce, "N", out var id))
             {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKey, true);
-                key?.DeleteValue("OutlookTray", false);
-                stop.Set();
+                Updates.FinishPortable(pid, id);
+                args = ["--settings"];
+            }
+            const string stopName = @"Local\OutlookTray.Stop";
+            if (args is ["--disable"] or ["--stop"])
+            {
+                if (args[0] == "--disable") Preferences.SetStartup(false);
+                if (EventWaitHandle.TryOpenExisting(stopName, out var signal))
+                {
+                    using (signal) signal.Set();
+                    for (int i = 0; i < 50; i++)
+                    {
+                        Thread.Sleep(100);
+                        if (!EventWaitHandle.TryOpenExisting(stopName, out var pending)) return 0;
+                        pending.Dispose();
+                    }
+                    return 1;
+                }
                 return 0;
             }
-            if (args is ["--enable"])
+            bool show = args is [] or ["--settings"];
+            if (args is ["--enable"]) Preferences.SetStartup(true);
+            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OutlookTray.Settings");
+            using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, stopName, out bool first);
+            if (!first)
             {
-                using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-                key.SetValue("OutlookTray", $"\"{Environment.ProcessPath}\" --startup");
+                if (show)
+                {
+                    using var self = Process.GetCurrentProcess();
+                    foreach (var process in Process.GetProcessesByName(self.ProcessName))
+                    {
+                        using (process)
+                        {
+                            if (process.Id != self.Id && process.SessionId == self.SessionId)
+                                AllowSetForegroundWindow(process.Id);
+                        }
+                    }
+                    open.Set();
+                }
+                return 0;
             }
-            if (!first) return 0;
+            options = Preferences.Load();
             var hook = SetWindowsHookExW(MouseLL, Callback, GetModuleHandleW(0), 0);
             if (hook == 0) throw new Win32Exception();
             try
             {
-                using var timer = new System.Windows.Forms.Timer { Interval = 500 };
-                timer.Tick += (_, _) => { if (stop.WaitOne(0)) Application.ExitThread(); };
+                using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                TrayMenu? menu = null;
+                using var notification = new NotifyIcon
+                {
+                    Icon = icon,
+                    Text = "OutlookTray · 双击打开设置",
+                    Visible = !options.HideTrayIcon
+                };
+                notification.MouseUp += (_, e) =>
+                {
+                    if (e.Button != MouseButtons.Right) return;
+                    menu ??= new TrayMenu(OpenSettings, ToggleStartup, HideTrayIcon, Exit);
+                    menu.ShowAtCursor();
+                };
+                notification.MouseDoubleClick += (_, e) =>
+                {
+                    if (e.Button == MouseButtons.Left) OpenSettings();
+                };
+                tray = notification;
+                using var timer = new System.Windows.Forms.Timer { Interval = 200 };
+                timer.Tick += (_, _) =>
+                {
+                    if (stop.WaitOne(0)) Exit();
+                    else if (open.WaitOne(0)) OpenSettings();
+                };
                 timer.Start();
+                System.Windows.Forms.Application.Idle += CheckOnStartup;
                 new Thread(Watch) { IsBackground = true }.Start();
-                if (args is ["--startup"])
+                if (show) OpenSettings();
+                if (args is ["--startup"] && options.LaunchOutlook)
                     new Thread(InitializeOutlook) { IsBackground = true }.Start();
                 Application.Run();
             }
             finally
             {
+                tray = null;
                 UnhookWindowsHookEx(hook);
                 var h = Volatile.Read(ref main);
                 if (h != 0) RemovePropW(h, Marker);
@@ -68,6 +125,67 @@ internal static class Program
             MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    private static async void CheckOnStartup(object? sender, EventArgs e)
+    {
+        Application.Idle -= CheckOnStartup;
+        try { await Updates.CheckAsync(); }
+        catch (Exception) { /* Network failures are only shown for manual checks. */ }
+    }
+
+    internal static void Exit()
+    {
+        settings?.CloseForExit();
+        Application.ExitThread();
+    }
+
+    private static void Apply(Preferences value)
+    {
+        options = value;
+        if (tray != null) tray.Visible = !value.HideTrayIcon;
+        settings?.SyncTrayVisibility(value.HideTrayIcon);
+    }
+
+    private static void HideTrayIcon()
+    {
+        try
+        {
+            var value = options with { HideTrayIcon = true };
+            value.Save();
+            Apply(value);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static void ToggleStartup()
+    {
+        try
+        {
+            Preferences.SetStartup(!Preferences.Startup);
+            settings?.SyncStartup(Preferences.Startup);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static void OpenSettings()
+    {
+        if (settings == null)
+        {
+            settings = new SettingsWindow(options, Apply);
+            settings.Closed += (_, _) => settings = null;
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(settings);
+            settings.Show();
+        }
+        if (settings.WindowState == System.Windows.WindowState.Minimized)
+            settings.WindowState = System.Windows.WindowState.Normal;
+        settings.Activate();
     }
 
     // UI Automation stays off the hook thread. Normal interception requires the search control.
@@ -128,7 +246,7 @@ internal static class Program
                 if (h != 0 && !SetPropW(h, Marker, 1)) h = 0;
                 Volatile.Write(ref main, h);
             }
-            if (h != 0) HideIfMinimized(h);
+            if (h != 0 && options.MinimizeToTray) HideIfMinimized(h);
             Thread.Sleep(h == 0 ? 1000 : 150);
         }
     }
@@ -153,12 +271,12 @@ internal static class Program
     {
         try
         {
-            var delayUntil = Environment.TickCount64 + 5000;
+            var delayUntil = Environment.TickCount64 + options.DelaySeconds * 1000L;
 
             // A manual launch cancels this login's attempt, even if Outlook exits again.
             while (true)
             {
-                if (OutlookRunning()) return;
+                if (!options.LaunchOutlook || OutlookRunning()) return;
                 var remaining = delayUntil - Environment.TickCount64;
                 if (remaining <= 0) break;
                 Thread.Sleep((int)Math.Min(250, remaining));
@@ -186,13 +304,8 @@ internal static class Program
                     GetWindowThreadProcessId(h, out int pid);
                     if (pid != outlook.Id || outlook.HasExited || Environment.TickCount64 >= deadline
                         || !IsWindowVisible(h) || (startedMinimized == h && !IsIconic(h))) return;
-                    if (!IsIconic(h))
-                    {
-                        if (!PostMessageW(h, SysCommand, Minimize, 0)) return;
-                        for (int i = 0; i < 50 && IsWindowVisible(h) && !IsIconic(h); i++)
-                            Thread.Sleep(20);
-                    }
-                    HideIfMinimized(h, outlook);
+                    if (IsIconic(h) || PostMessageW(h, SysCommand, Minimize, 0))
+                        WaitForMinimize(h, outlook);
                     return;
                 }
                 Thread.Sleep(80);
@@ -203,6 +316,13 @@ internal static class Program
             // A missing app alias or a concurrent exit must not disable normal close handling.
             Trace.WriteLine(ex.Message);
         }
+    }
+
+    private static void WaitForMinimize(nint h, Process? launched = null)
+    {
+        for (int i = 0; i < 50 && IsWindowVisible(h) && !IsIconic(h); i++)
+            Thread.Sleep(20);
+        HideIfMinimized(h, launched);
     }
 
     private static bool IsClose(nint h, Point pt)
@@ -223,10 +343,12 @@ internal static class Program
         {
             consumeUp = false;
             var h = Volatile.Read(ref main);
-            if (h != 0 && GetPropW(h, Marker) == 1 && IsClose(h, Marshal.PtrToStructure<Point>(data))
+            if (options.CloseToTray && h != 0 && GetPropW(h, Marker) == 1 && IsClose(h, Marshal.PtrToStructure<Point>(data))
                 && PostMessageW(h, SysCommand, Minimize, 0))
             {
                 consumeUp = true;
+                if (!options.MinimizeToTray)
+                    ThreadPool.QueueUserWorkItem(_ => WaitForMinimize(h));
                 return 1;
             }
         }
