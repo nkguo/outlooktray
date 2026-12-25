@@ -41,7 +41,7 @@ jobs:
           name: OutlookTray-x64
           path: |
             bin/dist/OutlookTray-*-Setup-x64.exe*
-            bin/dist/OutlookTray-*-Portable-x64.exe*
+            bin/dist/OutlookTray.exe*
           if-no-files-found: error
 
   publish:
@@ -58,8 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for kind in Portable Setup; do
-            asset="OutlookTray-${GITHUB_REF_NAME#v}-$kind-x64.exe"
+          version="${GITHUB_REF_NAME#v}"
+          for asset in OutlookTray.exe "OutlookTray-$version-Setup-x64.exe"; do
             test -s "$asset"
             sha256sum --check "$asset.sha256"
           done

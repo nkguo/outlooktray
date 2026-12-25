@@ -325,7 +325,7 @@ internal static class Program
             if (outlook == null) return;
 
             // Only manage this launch. A restore or a later user launch must stay visible.
-            var deadline = Environment.TickCount64 + 30000;
+            var deadline = Environment.TickCount64 + 90000;
             nint startedMinimized = 0;
             while (Environment.TickCount64 < deadline && !outlook.HasExited)
             {
@@ -337,8 +337,9 @@ internal static class Program
                     GetWindowThreadProcessId(h, out int pid);
                     if (pid != outlook.Id || outlook.HasExited || Environment.TickCount64 >= deadline
                         || !IsWindowVisible(h) || (startedMinimized == h && !IsIconic(h))) return;
-                    if (IsIconic(h) || PostMessageW(h, SysCommand, Minimize, 0))
-                        WaitForMinimize(h, outlook);
+                    bool minimized = IsIconic(h);
+                    if (minimized || PostMessageW(h, SysCommand, Minimize, 0))
+                        HideDuringStartup(h, outlook, minimized);
                     return;
                 }
                 Thread.Sleep(80);
@@ -351,11 +352,29 @@ internal static class Program
         }
     }
 
-    private static void WaitForMinimize(nint h, Process? launched = null)
+    private static void HideDuringStartup(nint h, Process outlook, bool minimized)
+    {
+        // Outlook may show its minimized window again while initializing the mailbox.
+        var deadline = Environment.TickCount64 + 30000;
+        while (options.LaunchOutlook && Environment.TickCount64 < deadline && !outlook.HasExited)
+        {
+            GetWindowThreadProcessId(h, out int pid);
+            if (pid != outlook.Id || GetWindow(h, Owner) != 0) return;
+            if (IsIconic(h))
+            {
+                minimized = true;
+                HideIfMinimized(h, outlook);
+            }
+            else if (minimized || !IsWindowVisible(h)) return;
+            Thread.Sleep(minimized ? 200 : 50);
+        }
+    }
+
+    private static void WaitForMinimize(nint h)
     {
         for (int i = 0; i < 50 && IsWindowVisible(h) && !IsIconic(h); i++)
             Thread.Sleep(20);
-        HideIfMinimized(h, launched);
+        HideIfMinimized(h);
     }
 
     private static bool IsClose(nint h, Point pt)

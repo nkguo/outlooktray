@@ -28,6 +28,7 @@ internal static class Updates
     private const int MaxBytes = 32 * 1024 * 1024;
     private static readonly HttpClient Client = new() { MaxResponseContentBufferSize = MaxBytes };
     internal static readonly Version Current = Version.Parse(typeof(Updates).Assembly.GetName().Version!.ToString(3));
+    private const string ExecutableName = "OutlookTray.exe";
     private static readonly string Exe = Environment.ProcessPath!;
     private static readonly string Folder = Path.GetDirectoryName(Exe)!;
     private static Task<Release?>? pending;
@@ -43,7 +44,7 @@ internal static class Updates
         using var key = Registry.CurrentUser.OpenSubKey(
             @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NickGuo.OutlookTray_is1");
         return key?.GetValue("InstallLocation") is string path &&
-            string.Equals(Path.Combine(path, "OutlookTray.exe"), Exe, StringComparison.OrdinalIgnoreCase);
+            string.Equals(Path.Combine(path, ExecutableName), Exe, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static async Task<Release?> CheckAfterStartupAsync()
@@ -108,7 +109,7 @@ internal static class Updates
         if (!Version.TryParse(tag.TrimStart('v'), out var version) || tag != $"v{version}" ||
             version.Build < 0 || version.Revision >= 0) throw new InvalidDataException(UpdateErrors.Metadata);
         if (version <= Current) return null;
-        string name = $"OutlookTray-{version}-{(setup ? "Setup" : "Portable")}-x64.exe";
+        string name = setup ? $"OutlookTray-{version}-Setup-x64.exe" : ExecutableName;
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             if (asset.GetProperty("name").GetString() != name) continue;

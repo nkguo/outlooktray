@@ -60,7 +60,7 @@ OutlookTray 不读写 Outlook 配置，不修改账户、邮件规则或通知�
 | 版本 | 文件名结尾 | 如何使用 |
 | --- | --- | --- |
 | **安装版（推荐）** | `-Setup-x64.exe` | 运行安装向导。安装完成后，从开始菜单打开 **OutlookTray 设置**。 |
-| **单文件绿色版** | `-Portable-x64.exe` | 将 EXE 放到固定目录，双击运行。无需安装 OutlookTray。 |
+| **单文件绿色版** | [`OutlookTray.exe`](https://github.com/nkguo/outlooktray/releases/latest/download/OutlookTray.exe) | 将 EXE 放到固定目录，双击运行。无需安装 OutlookTray。 |
 
 两个版本都需要 **.NET 10 Desktop Runtime x64**。安装版会自动检测，缺少时从微软在线下载并校验 SHA-256，安装运行时可能需要管理员权限。绿色版用户请先安装 [微软 .NET 10 下载页](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 中的 **.NET Desktop Runtime → Windows x64**。
 
@@ -68,7 +68,7 @@ OutlookTray 不读写 Outlook 配置，不修改账户、邮件规则或通知�
 
 标题下方显示当前版本。OutlookTray 就绪约 30 秒后会在后台检查最新正式版。提前手动检查会取消本次自动检查。登录自启动时若发现新版本，Windows 会发送通知，点击可打开设置页。发现更新后，左下角会显示 **有新版本** 和下载图标。也可以点击 **检查新版本** 手动检查。
 
-打开更新详情可查看发布说明、版本和文件大小。选择 **稍后** 会保留提醒。点击 **更新并重启** 后，安装版会在原目录升级，绿色版会替换原 EXE 并保留文件名。重启的只有 OutlookTray，Outlook 会继续运行。
+打开更新详情可查看发布说明、版本和文件大小。选择 **稍后** 会保留提醒。点击 **更新并重启** 后，两个版本都会在原目录升级。重启的只有 OutlookTray，Outlook 会继续运行。
 
 默认先从 GitHub 下载，失败后依次尝试第三方加速服务 gh-proxy.com、ghfast.top 和 ghproxy.net。也可以在详情中指定直连或某个镜像。版本信息和 SHA-256 校验值仅从 GitHub 官方接口或发布页的 `update.json` 读取。两者都不可用时，请稍后重试。校验不通过的文件不会执行。
 
@@ -154,6 +154,6 @@ dotnet build .\OutlookTray.csproj -c Release
 
 本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。单文件程序在 `bin\app`，安装包和校验文件在 `bin\dist`。更新运行时依赖时须同步修改 `OutlookTray.iss` 中的微软安装器地址与 SHA-256。
 
-GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签后，工作流会构建绿色版和安装版，并用构建时生成的 `.sha256` 文件校验两个 EXE。校验通过后，GitHub Release 仅上传两个 EXE 和包含 SHA-256 校验值的备用更新清单 `update.json`。只有发布任务获得仓库内容写权限。
+GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签后，工作流会构建绿色版和安装版，并用构建时生成的 `.sha256` 文件校验两个 EXE。发布附件包括 `OutlookTray.exe`、带版本号的安装包和包含 SHA-256 校验值的 `update.json`。只有发布任务获得仓库内容写权限。
 
 </details>

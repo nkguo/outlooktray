@@ -58,7 +58,7 @@ Open [GitHub Releases](https://github.com/nkguo/outlooktray/releases) and select
 | Edition | File ending | How to use it |
 | --- | --- | --- |
 | **Installer (recommended)** | `-Setup-x64.exe` | Run the wizard, then open **OutlookTray Settings** from Start. |
-| **Portable** | `-Portable-x64.exe` | Save the single EXE in a permanent folder and double-click it. |
+| **Portable** | [`OutlookTray.exe`](https://github.com/nkguo/outlooktray/releases/latest/download/OutlookTray.exe) | Save the single EXE in a permanent folder and double-click it. |
 
 Both editions require **.NET 10 Desktop Runtime x64**. Setup checks for it, downloads it from Microsoft if needed and verifies its SHA-256 hash. Windows may ask for administrator permission to install the runtime. For the portable edition, first install **.NET Desktop Runtime → Windows x64** from [Microsoft’s .NET 10 download page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
@@ -66,7 +66,7 @@ Both editions require **.NET 10 Desktop Runtime x64**. Setup checks for it, down
 
 The version appears below the app name. About 30 seconds after startup, OutlookTray checks for a stable release. Click **Check for updates** to check sooner and skip that automatic check. The button changes to **Update available** when a newer version is found. When launched at sign-in, OutlookTray also sends a Windows notification. Clicking it opens settings.
 
-Select **Update available** to see release notes, version and size. **Later** keeps the reminder. **Update and restart** updates the installed edition in place or replaces the portable EXE under its existing name. Only OutlookTray restarts.
+Select **Update available** to see release notes, version and size. **Later** keeps the reminder. **Update and restart** updates either edition in place. Only OutlookTray restarts.
 
 Downloads start with GitHub and fall back to gh-proxy.com, ghfast.top and ghproxy.net in that order. You can also pick a source manually. Version details and SHA-256 hashes come only from GitHub’s API or the release’s `update.json`. If neither is available, try again later. Files that fail verification never run.
 
@@ -150,6 +150,6 @@ dotnet build .\OutlookTray.csproj -c Release
 
 To build both editions, install Inno Setup 6.7 and run `.\Build-Setup.ps1 -Version 1.0.0` in PowerShell 7. Use `-Compiler` to specify ISCC.exe. The single-file app is in `bin\app`. Distribution files and checksums are in `bin\dist`. When updating the runtime dependency, update both the Microsoft URL and SHA-256 hash in `OutlookTray.iss`.
 
-Run **Build and release** manually for test artifacts. Pushing a tag such as `v1.0.0` builds both editions and verifies them against the generated checksums. The release contains two EXEs and `update.json` with SHA-256 hashes. Only the publish job has write access to repository contents.
+Run **Build and release** manually for test artifacts. Pushing a tag such as `v1.0.0` builds both editions and verifies them against the generated checksums. Releases include `OutlookTray.exe`, the versioned installer and `update.json` with SHA-256 hashes. Only the publish job has write access to repository contents.
 
 </details>

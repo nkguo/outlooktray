@@ -25,7 +25,7 @@ try {
     if ($LASTEXITCODE) { throw 'dotnet publish failed' }
     & $Compiler /Qp "/DAppVersion=$Version" .\OutlookTray.iss
     if ($LASTEXITCODE) { throw 'Inno Setup compilation failed' }
-    $portable = "OutlookTray-$Version-Portable-x64.exe"
+    $portable = 'OutlookTray.exe'
     Copy-Item -LiteralPath 'bin\app\OutlookTray.exe' -Destination "bin\dist\$portable"
     foreach ($name in $portable, "OutlookTray-$Version-Setup-x64.exe") {
         $hash = (Get-FileHash "bin\dist\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
