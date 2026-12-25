@@ -1,3 +1,4 @@
+using OutlookTray.Configuration;
 using Microsoft.Win32;
 using OutlookTray.Common.Errors;
 using System;
@@ -10,7 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OutlookTray;
+namespace OutlookTray.Services;
 
 internal enum DownloadSource
 { Auto, Direct, GhProxy, GhFast, GhProxyNet }
@@ -18,7 +19,7 @@ internal enum DownloadSource
 internal record Release(Version Version, string Notes, string Url, int Size, string Hash, bool Setup);
 internal readonly record struct DownloadProgress(string Host, int Received);
 
-internal static class Updates
+internal static class UpdateService
 {
     internal const string Project = "https://github.com/nkguo/outlooktray";
     private const string Latest = "https://api.github.com/repos/nkguo/outlooktray/releases/latest";
@@ -27,7 +28,7 @@ internal static class Updates
     private const string GhProxyNet = "https://ghproxy.net/";
     private const int MaxBytes = 32 * 1024 * 1024;
     private static readonly HttpClient Client = new() { MaxResponseContentBufferSize = MaxBytes };
-    internal static readonly Version Current = Version.Parse(typeof(Updates).Assembly.GetName().Version!.ToString(3));
+    internal static readonly Version Current = Version.Parse(typeof(UpdateService).Assembly.GetName().Version!.ToString(3));
     private const string ExecutableName = "OutlookTray.exe";
     private static readonly string Exe = Environment.ProcessPath!;
     private static readonly string Folder = Path.GetDirectoryName(Exe)!;
@@ -37,7 +38,7 @@ internal static class Updates
 
     internal static event Action? Changed;
 
-    static Updates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd($"OutlookTray/{Current}");
+    static UpdateService() => Client.DefaultRequestHeaders.UserAgent.ParseAdd($"OutlookTray/{Current}");
 
     private static bool Installed()
     {
@@ -187,7 +188,7 @@ internal static class Updates
 
     internal static void Install(Release release, byte[] data)
     {
-        if (typeof(Updates).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        if (typeof(UpdateService).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().All(a => a.Key != "SingleFile"))
             throw new InvalidOperationException(UpdateErrors.Development);
 

@@ -1,8 +1,12 @@
-using OutlookTray;
+using OutlookTray.Configuration;
+using OutlookTray.Interop;
+using OutlookTray.Localization;
 using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+
+namespace OutlookTray.Views;
 
 internal partial class TrayMenu : ContextMenu
 {
@@ -17,7 +21,7 @@ internal partial class TrayMenu : ContextMenu
         {
             // A tray popup has no owning WPF window to handle outside clicks.
             if (PresentationSource.FromVisual(this) is HwndSource popup)
-                Native.SetForegroundWindow(popup.Handle);
+                NativeMethods.SetForegroundWindow(popup.Handle);
         };
     }
 

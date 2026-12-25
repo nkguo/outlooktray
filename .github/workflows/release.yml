@@ -35,13 +35,13 @@ jobs:
           if ((Get-FileHash $installer).Hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { throw 'Inno Setup checksum mismatch' }
           $proc = Start-Process $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /DIR=`"$folder`""
           if ($proc.ExitCode) { throw 'Inno Setup installation failed' }
-          .\Build-Setup.ps1 -Version $version -Compiler "$folder\ISCC.exe"
+          .\build\Build-Setup.ps1 -Version $version -Compiler "$folder\ISCC.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: OutlookTray-x64
           path: |
-            bin/dist/OutlookTray-*-Setup-x64.exe*
-            bin/dist/OutlookTray.exe*
+            src/OutlookTray/bin/Release/net10.0-windows/win-x64/publish/OutlookTray-*-Setup-x64.exe*
+            src/OutlookTray/bin/Release/net10.0-windows/win-x64/publish/OutlookTray.exe*
           if-no-files-found: error
 
   publish:

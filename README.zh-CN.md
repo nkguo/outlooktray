@@ -125,7 +125,7 @@ OutlookTray 不读写 Outlook 配置，不修改账户、邮件规则或通知�
 打开新版 Outlook 的邮件主页，确保标题栏三个按钮均可见且未被遮挡。从源码构建后，在项目根目录运行以下命令，查看退出码。
 
 ```powershell
-dotnet .\bin\Release\net10.0-windows\OutlookTray.dll --check
+dotnet .\src\OutlookTray\bin\Release\net10.0-windows\OutlookTray.dll --check
 $LASTEXITCODE
 ```
 
@@ -147,12 +147,12 @@ $LASTEXITCODE
 在 Windows 上安装支持 .NET 10 的 SDK，在项目根目录打开 PowerShell 并运行以下命令。
 
 ```powershell
-dotnet build .\OutlookTray.csproj -c Release
+dotnet build .\OutlookTray.slnx -c Release
 ```
 
 ### 安装包与自动发布
 
-本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。单文件程序在 `bin\app`，安装包和校验文件在 `bin\dist`。更新运行时依赖时须同步修改 `OutlookTray.iss` 中的微软安装器地址与 SHA-256。
+本地安装 Inno Setup 6.7 后，在 PowerShell 7 执行 `.\build\Build-Setup.ps1 -Version 1.0.0`。可用 `-Compiler` 指定 ISCC.exe。绿色版、安装包和校验文件均位于 `src\OutlookTray\bin\Release\net10.0-windows\win-x64\publish`。更新运行时依赖时须同步修改 `installer\OutlookTray.iss` 中的微软安装器地址与 SHA-256。
 
 GitHub Actions 的 **Build and release** 可手动运行以生成测试产物。推送形如 `v1.0.0` 的标签后，工作流会构建绿色版和安装版，并用构建时生成的 `.sha256` 文件校验两个 EXE。发布附件包括 `OutlookTray.exe`、带版本号的安装包和包含 SHA-256 校验值的 `update.json`。只有发布任务获得仓库内容写权限。
 

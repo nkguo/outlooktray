@@ -1,6 +1,9 @@
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
+#ifndef PublishDir
+  #define PublishDir "..\src\OutlookTray\bin\Release\net10.0-windows\win-x64\publish"
+#endif
 #define AppExe "OutlookTray.exe"
 
 [Setup]
@@ -16,9 +19,9 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.17763
 DisableProgramGroupPage=yes
 WizardStyle=modern
-SetupIconFile=OutlookTray.ico
+SetupIconFile=..\src\OutlookTray\Assets\OutlookTray.ico
 UninstallDisplayIcon={app}\{#AppExe}
-OutputDir=bin\dist
+OutputDir={#PublishDir}
 OutputBaseFilename=OutlookTray-{#AppVersion}-Setup-x64
 Compression=lzma2
 SolidCompression=yes
@@ -31,7 +34,7 @@ ShowLanguageDialog=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
-Name: "zh"; MessagesFile: "ChineseSimplified.isl"
+Name: "zh"; MessagesFile: "Languages\ChineseSimplified.isl"
 
 [CustomMessages]
 en.StartTask=Start OutlookTray when I sign in to Windows
@@ -65,8 +68,8 @@ zh.CloseApp=请先退出 OutlookTray 后重试。
 Name: "autostart"; Description: "{cm:StartTask}"
 
 [Files]
-Source: "bin\app\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
+Source: "{#PublishDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 
 [Icons]
 Name: "{userprograms}\{cm:Shortcut}"; Filename: "{app}\{#AppExe}"; Parameters: "--settings"; WorkingDir: "{app}"

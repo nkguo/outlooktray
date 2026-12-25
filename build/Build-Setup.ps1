@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Push-Location $PSScriptRoot
+Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     if (!$Compiler) {
         $roots = @(
@@ -20,17 +20,16 @@ try {
     }
     if (!$Compiler) { throw 'Install Inno Setup 6.7 or specify -Compiler.' }
 
-    dotnet publish .\OutlookTray.csproj -c Release -r win-x64 --no-self-contained -o bin\app `
+    $publish = Join-Path $PWD 'src\OutlookTray\bin\Release\net10.0-windows\win-x64\publish'
+    dotnet publish .\src\OutlookTray\OutlookTray.csproj -c Release -r win-x64 --no-self-contained `
         -p:PublishSingleFile=true -p:DebugType=None "-p:Version=$Version"
     if ($LASTEXITCODE) { throw 'dotnet publish failed' }
-    & $Compiler /Qp "/DAppVersion=$Version" .\OutlookTray.iss
+    & $Compiler /Qp "/DAppVersion=$Version" "/DPublishDir=$publish" .\installer\OutlookTray.iss
     if ($LASTEXITCODE) { throw 'Inno Setup compilation failed' }
-    $portable = 'OutlookTray.exe'
-    Copy-Item -LiteralPath 'bin\app\OutlookTray.exe' -Destination "bin\dist\$portable"
-    foreach ($name in $portable, "OutlookTray-$Version-Setup-x64.exe") {
-        $hash = (Get-FileHash "bin\dist\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$hash  $name" | Set-Content "bin\dist\$name.sha256" -Encoding ascii
-        Write-Output "bin\dist\$name"
+    foreach ($name in 'OutlookTray.exe', "OutlookTray-$Version-Setup-x64.exe") {
+        $hash = (Get-FileHash "$publish\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $name" | Set-Content "$publish\$name.sha256" -Encoding ascii
+        Write-Output "$publish\$name"
     }
 }
 finally { Pop-Location }

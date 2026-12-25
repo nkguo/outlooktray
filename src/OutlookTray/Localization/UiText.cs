@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 
-namespace OutlookTray;
+namespace OutlookTray.Localization;
 
 internal static class UiText
 {

@@ -1,5 +1,7 @@
-using OutlookTray;
 using OutlookTray.Common.Errors;
+using OutlookTray.Configuration;
+using OutlookTray.Localization;
+using OutlookTray.Services;
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -7,19 +9,21 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 
+namespace OutlookTray.Views;
+
 internal partial class SettingsWindow : Window
 {
     private readonly Action<Preferences> apply;
     private Preferences active;
     private bool exiting;
     private CancellationTokenSource? download;
-    private static string VersionText => UiText.Format("Version", Updates.Current);
+    private static string VersionText => UiText.Format("Version", UpdateService.Current);
     private readonly System.Windows.Threading.DispatcherTimer feedback = new() { Interval = TimeSpan.FromSeconds(3) };
 
     internal SettingsWindow(Preferences current, Action<Preferences> apply)
     {
         InitializeComponent();
-        var icon = new IconBitmapDecoder(new Uri("pack://application:,,,/OutlookTray;component/OutlookTray.ico"),
+        var icon = new IconBitmapDecoder(new Uri("pack://application:,,,/OutlookTray;component/Assets/OutlookTray.ico"),
             BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         Logo.Source = icon.Frames[^1];
         this.apply = apply;
@@ -70,12 +74,12 @@ internal partial class SettingsWindow : Window
             Status.Text = VersionText;
         };
         Status.Text = VersionText;
-        Updates.Changed += RefreshUpdateButton;
+        UpdateService.Changed += RefreshUpdateButton;
         RefreshUpdateButton();
         Closed += (_, _) =>
         {
             feedback.Stop();
-            Updates.Changed -= RefreshUpdateButton;
+            UpdateService.Changed -= RefreshUpdateButton;
             download?.Cancel();
         };
         Populate(current, Preferences.Startup);
@@ -194,7 +198,7 @@ internal partial class SettingsWindow : Window
 
     private void RefreshUpdateButton()
     {
-        bool available = Updates.Available != null;
+        bool available = UpdateService.Available != null;
         DownloadIcon.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
         CheckLabel.Text = available ? UiText.Get("Available") : UiText.Get("Check");
     }
@@ -204,17 +208,17 @@ internal partial class SettingsWindow : Window
         CheckButton.IsEnabled = false;
         try
         {
-            if (Updates.Available == null) CheckLabel.Text = UiText.Get("Checking");
-            var release = Updates.Available ?? await Updates.CheckAsync();
+            if (UpdateService.Available == null) CheckLabel.Text = UiText.Get("Checking");
+            var release = UpdateService.Available ?? await UpdateService.CheckAsync();
             if (!IsLoaded || !Editor.IsEnabled) return;
             if (release == null)
             {
-                ShowPrompt(UiText.Get("NoUpdate"), UiText.Format("Current", Updates.Current));
+                ShowPrompt(UiText.Get("NoUpdate"), UiText.Format("Current", UpdateService.Current));
                 return;
             }
             var kind = release.Setup ? UiText.Get("Setup") : UiText.Get("Portable");
             ShowPrompt(UiText.Format("ReleaseTitle", release.Version),
-                UiText.Format("ReleaseInfo", Updates.Current, kind, release.Size / 1024d),
+                UiText.Format("ReleaseInfo", UpdateService.Current, kind, release.Size / 1024d),
                 UiText.Get("Restart"), () => StartUpdate(release));
             DialogCard.Width = 396;
             Dismiss.Content = UiText.Get("Later");
@@ -255,9 +259,9 @@ internal partial class SettingsWindow : Window
         });
         try
         {
-            var data = await Updates.DownloadAsync(release, (DownloadSource)SourceList.SelectedIndex, progress, cancellation.Token);
+            var data = await UpdateService.DownloadAsync(release, (DownloadSource)SourceList.SelectedIndex, progress, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
-            Updates.Install(release, data);
+            UpdateService.Install(release, data);
             Program.Exit();
         }
         catch (Exception ex)
@@ -343,7 +347,7 @@ internal partial class SettingsWindow : Window
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Updates.Project)
+            Process.Start(new ProcessStartInfo(UpdateService.Project)
             {
                 UseShellExecute = true
             });

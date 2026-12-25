@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace OutlookTray;
+namespace OutlookTray.Configuration;
 
 internal sealed record Preferences(bool LaunchOutlook = true, int DelaySeconds = 5,
     bool CloseToTray = true, bool MinimizeToTray = true, bool HideTrayIcon = false, string Language = "auto")

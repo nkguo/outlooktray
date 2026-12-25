@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <ApplicationIcon>OutlookTray.ico</ApplicationIcon>
+    <ApplicationIcon>Assets/OutlookTray.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="SingleFile" Value="true" Condition="'$(PublishSingleFile)' == 'true'" />
-    <Resource Include="OutlookTray.ico" />
+    <Resource Include="Assets/OutlookTray.ico" />
   </ItemGroup>
 </Project>

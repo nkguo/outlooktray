@@ -123,7 +123,7 @@ Only one instance runs per Windows session, even across editions and renamed EXE
 Open the inbox and leave all three title bar buttons unobstructed. After building from source, run these commands from the repository root.
 
 ```powershell
-dotnet .\bin\Release\net10.0-windows\OutlookTray.dll --check
+dotnet .\src\OutlookTray\bin\Release\net10.0-windows\OutlookTray.dll --check
 $LASTEXITCODE
 ```
 
@@ -145,10 +145,10 @@ The check never clicks a button. Test closing, restoring and closing separate ma
 On Windows, install the .NET 10 SDK and run this command in PowerShell from the repository root.
 
 ```powershell
-dotnet build .\OutlookTray.csproj -c Release
+dotnet build .\OutlookTray.slnx -c Release
 ```
 
-To build both editions, install Inno Setup 6.7 and run `.\Build-Setup.ps1 -Version 1.0.0` in PowerShell 7. Use `-Compiler` to specify ISCC.exe. The single-file app is in `bin\app`. Distribution files and checksums are in `bin\dist`. When updating the runtime dependency, update both the Microsoft URL and SHA-256 hash in `OutlookTray.iss`.
+To build both editions, install Inno Setup 6.7 and run `.\build\Build-Setup.ps1 -Version 1.0.0` in PowerShell 7. Use `-Compiler` to specify ISCC.exe. The portable EXE, installer and checksums are in `src\OutlookTray\bin\Release\net10.0-windows\win-x64\publish`. When updating the runtime dependency, update both the Microsoft URL and SHA-256 hash in `installer\OutlookTray.iss`.
 
 Run **Build and release** manually for test artifacts. Pushing a tag such as `v1.0.0` builds both editions and verifies them against the generated checksums. Releases include `OutlookTray.exe`, the versioned installer and `update.json` with SHA-256 hashes. Only the publish job has write access to repository contents.
 

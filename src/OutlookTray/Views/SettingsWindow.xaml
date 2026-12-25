@@ -1,4 +1,4 @@
-<Window x:Class="SettingsWindow" x:ClassModifier="internal"
+<Window x:Class="OutlookTray.Views.SettingsWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource UI.WindowTitle}" Width="456" SizeToContent="Height" ResizeMode="CanMinimize"

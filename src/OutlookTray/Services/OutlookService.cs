@@ -1,221 +1,52 @@
-using OutlookTray.Common.Errors;
+using OutlookTray.Configuration;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Automation;
-using System.Windows.Forms;
-using static OutlookTray.Native;
+using static OutlookTray.Interop.NativeMethods;
 
-namespace OutlookTray;
+namespace OutlookTray.Services;
 
-internal static class Program
+internal sealed class OutlookService : IDisposable
 {
-    private static volatile Preferences options = new();
-    private static SettingsWindow? settings;
-    private static NotifyIcon? tray;
-    private const string InstanceName = @"Local\OutlookTray.330193c7-8dfe-4eec-8c7c-0ebeb93bb6fb";
     private const string Host = "Outlook Host", Caption = "WebViewCaptionButton";
     private const int MouseLL = 14, LeftDown = 0x201, LeftUp = 0x202;
     private const int Root = 2, HitTest = 0x84, AbortIfHung = 2, CloseButton = 20;
     private const int SysCommand = 0x112, Minimize = 0xF020;
     private static readonly string Marker = "OutlookTray." + Guid.NewGuid();
-    private static readonly MouseProc Callback = OnMouse;
-    private static nint main;
-    private static bool consumeUp;
+    private readonly MouseProc callback;
+    private readonly nint hook;
+    private volatile Preferences options;
+    private volatile bool stopped;
+    private nint main;
+    private bool consumeUp;
 
-    [STAThread]
-    private static int Main(string[] args)
+    internal OutlookService(Preferences preferences)
     {
-        ApplicationConfiguration.Initialize();
-        try
-        {
-            if (args is ["--check"]) return Check();
-            if (args is ["--remove-notifications"])
-            {
-                WindowsNotification.Uninstall();
-                return 0;
-            }
-            if (args is ["--updated", var parent, var nonce] && int.TryParse(parent, out int pid) &&
-                pid > 0 && Guid.TryParseExact(nonce, "N", out var id))
-            {
-                Updates.FinishPortable(pid, id);
-                args = ["--settings"];
-            }
-            const string stopName = @"Local\OutlookTray.Stop";
-            if (args is ["--disable"] or ["--stop"])
-            {
-                if (args[0] == "--disable") Preferences.SetStartup(false);
-                if (EventWaitHandle.TryOpenExisting(stopName, out var signal))
-                {
-                    using (signal) signal.Set();
-                    for (int i = 0; i < 50; i++)
-                    {
-                        Thread.Sleep(100);
-                        if (!EventWaitHandle.TryOpenExisting(stopName, out var pending)) return 0;
-                        pending.Dispose();
-                    }
-                    return 1;
-                }
-                return 0;
-            }
-            bool activated = Array.Exists(args, arg => arg == WindowsNotification.ActivationArgument);
-            bool show = args is [] or ["--settings"] || activated;
-            if (args is ["--enable"]) Preferences.SetStartup(true);
-            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, WindowsNotification.SettingsEvent);
-            using var instance = new Mutex(false, InstanceName, out bool first);
-            using var shared = MemoryMappedFile.CreateOrOpen(InstanceName + ".Pid", sizeof(int));
-            using var owner = shared.CreateViewAccessor(0, sizeof(int));
-            if (!first)
-            {
-                if (show)
-                {
-                    int primary = owner.ReadInt32(0);
-                    if (primary > 0) AllowSetForegroundWindow(primary);
-                    open.Set();
-                }
-                return 0;
-            }
-            // Older releases use the stop event as their single-instance guard.
-            using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, stopName, out bool created);
-            if (!created)
-            {
-                if (show) open.Set();
-                return 0;
-            }
-            owner.Write(0, Environment.ProcessId);
-            options = Preferences.Load();
-            UiText.Select(options.Language);
-            var hook = SetWindowsHookExW(MouseLL, Callback, GetModuleHandleW(0), 0);
-            if (hook == 0) throw new Win32Exception();
-            try
-            {
-                using var icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                TrayMenu? menu = null;
-                using var notification = new NotifyIcon
-                {
-                    Icon = icon,
-                    Text = UiText.Get("Tip"),
-                    Visible = !options.HideTrayIcon
-                };
-                notification.MouseUp += (_, e) =>
-                {
-                    if (e.Button != MouseButtons.Right) return;
-                    menu ??= new TrayMenu(OpenSettings, ToggleStartup, HideTrayIcon, Exit);
-                    menu.ShowAtCursor();
-                };
-                notification.MouseDoubleClick += (_, e) =>
-                {
-                    if (e.Button == MouseButtons.Left) OpenSettings();
-                };
-                tray = notification;
-                using var reminders = new WindowsNotification();
-
-                async void CheckWhenReady(object? sender, EventArgs e)
-                {
-                    Application.Idle -= CheckWhenReady;
-                    try
-                    {
-                        var release = await Updates.CheckAfterStartupAsync();
-                        if (release == null || args is not ["--startup"] || tray == null) return;
-
-                        reminders.Show(release.Version);
-                    }
-                    catch (Exception ex)
-                    {
-                        Trace.WriteLine(ex.Message);
-                    }
-                }
-                using var timer = new System.Windows.Forms.Timer { Interval = 200 };
-                timer.Tick += (_, _) =>
-                {
-                    if (stop.WaitOne(0)) Exit();
-                    else if (open.WaitOne(0)) OpenSettings();
-                };
-                timer.Start();
-                Application.Idle += CheckWhenReady;
-                new Thread(Watch) { IsBackground = true }.Start();
-                if (show) OpenSettings();
-                if (args is ["--startup"] && options.LaunchOutlook)
-                    new Thread(InitializeOutlook) { IsBackground = true }.Start();
-                Application.Run();
-            }
-            finally
-            {
-                tray = null;
-                UnhookWindowsHookEx(hook);
-                var h = Volatile.Read(ref main);
-                if (h != 0) RemovePropW(h, Marker);
-            }
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return 1;
-        }
+        options = preferences;
+        callback = OnMouse;
+        hook = SetWindowsHookExW(MouseLL, callback, GetModuleHandleW(0), 0);
+        if (hook == 0) throw new Win32Exception();
     }
 
-    internal static void Exit()
+    internal void Start(bool atSignIn)
     {
-        settings?.CloseForExit();
-        Application.ExitThread();
+        new Thread(Watch) { IsBackground = true }.Start();
+        if (atSignIn && options.LaunchOutlook)
+            new Thread(InitializeOutlook) { IsBackground = true }.Start();
     }
 
-    private static void Apply(Preferences value)
-    {
-        options = value;
-        UiText.Select(value.Language);
-        if (tray != null)
-        {
-            tray.Visible = !value.HideTrayIcon;
-            tray.Text = UiText.Get("Tip");
-        }
-        settings?.SyncTrayVisibility(value.HideTrayIcon);
-    }
+    internal void Apply(Preferences value) => options = value;
 
-    private static void HideTrayIcon()
+    public void Dispose()
     {
-        try
-        {
-            var value = options with { HideTrayIcon = true };
-            value.Save();
-            Apply(value);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private static void ToggleStartup()
-    {
-        try
-        {
-            Preferences.SetStartup(!Preferences.Startup);
-            settings?.SyncStartup(Preferences.Startup);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(UserErrors.Reason(ex), "OutlookTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    private static void OpenSettings()
-    {
-        if (settings == null)
-        {
-            settings = new SettingsWindow(options, Apply);
-            settings.Closed += (_, _) => settings = null;
-            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(settings);
-            settings.Show();
-        }
-        if (settings.WindowState == System.Windows.WindowState.Minimized)
-            settings.WindowState = System.Windows.WindowState.Normal;
-        settings.Activate();
+        stopped = true;
+        UnhookWindowsHookEx(hook);
+        var h = Volatile.Read(ref main);
+        if (h != 0) RemovePropW(h, Marker);
     }
 
     // UI Automation stays off the hook thread. Normal interception requires the search control.
@@ -267,9 +98,9 @@ internal static class Program
             ShowWindowAsync(h, Hide);
     }
 
-    private static void Watch()
+    private void Watch()
     {
-        while (true)
+        while (!stopped)
         {
             var h = Volatile.Read(ref main);
             // Window properties disappear on destruction, even when Windows reuses the handle.
@@ -300,7 +131,7 @@ internal static class Program
         }
     }
 
-    private static void InitializeOutlook()
+    private void InitializeOutlook()
     {
         try
         {
@@ -309,7 +140,7 @@ internal static class Program
             // A manual launch cancels this login's attempt, even if Outlook exits again.
             while (true)
             {
-                if (!options.LaunchOutlook || OutlookRunning()) return;
+                if (stopped || !options.LaunchOutlook || OutlookRunning()) return;
                 var remaining = delayUntil - Environment.TickCount64;
                 if (remaining <= 0) break;
                 Thread.Sleep((int)Math.Min(250, remaining));
@@ -327,7 +158,7 @@ internal static class Program
             // Only manage this launch. A restore or a later user launch must stay visible.
             var deadline = Environment.TickCount64 + 90000;
             nint startedMinimized = 0;
-            while (Environment.TickCount64 < deadline && !outlook.HasExited)
+            while (!stopped && Environment.TickCount64 < deadline && !outlook.HasExited)
             {
                 var candidate = FindWindowExW(0, 0, Host, null);
                 if (candidate != 0 && IsIconic(candidate)) startedMinimized = candidate;
@@ -352,11 +183,11 @@ internal static class Program
         }
     }
 
-    private static void HideDuringStartup(nint h, Process outlook, bool minimized)
+    private void HideDuringStartup(nint h, Process outlook, bool minimized)
     {
         // Outlook may show its minimized window again while initializing the mailbox.
         var deadline = Environment.TickCount64 + 30000;
-        while (options.LaunchOutlook && Environment.TickCount64 < deadline && !outlook.HasExited)
+        while (!stopped && options.LaunchOutlook && Environment.TickCount64 < deadline && !outlook.HasExited)
         {
             GetWindowThreadProcessId(h, out int pid);
             if (pid != outlook.Id || GetWindow(h, Owner) != 0) return;
@@ -389,7 +220,7 @@ internal static class Program
             && hit == CloseButton;
     }
 
-    private static nint OnMouse(int code, nint message, nint data)
+    private nint OnMouse(int code, nint message, nint data)
     {
         if (code >= 0 && message == LeftDown)
         {
@@ -412,7 +243,7 @@ internal static class Program
         return CallNextHookEx(0, code, message, data);
     }
 
-    private static int Check()
+    internal static int Check()
     {
         nint h = FindMain();
         if (h == 0) return 2;

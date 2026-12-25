@@ -2,9 +2,9 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OutlookTray;
+namespace OutlookTray.Interop;
 
-internal static class Native
+internal static class NativeMethods
 {
     [DllImport("user32")]
     internal static extern bool AllowSetForegroundWindow(int processId);

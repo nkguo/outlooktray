@@ -1,3 +1,4 @@
+using OutlookTray.Localization;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
@@ -5,9 +6,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace OutlookTray;
+namespace OutlookTray.Services;
 
-internal sealed class WindowsNotification : IDisposable
+internal sealed class NotificationService : IDisposable
 {
     internal const string SettingsEvent = @"Local\OutlookTray.Settings";
     internal const string ActivationArgument = "-ToastActivated";
@@ -19,7 +20,7 @@ internal sealed class WindowsNotification : IDisposable
     private uint cookie;
     private ToastRuntime? apartment;
 
-    internal WindowsNotification()
+    internal NotificationService()
     {
         // A previous notification can still be clicked after a restart.
         try
@@ -219,7 +220,7 @@ public sealed class ToastActivator : IToastClassFactory, INotificationActivation
 
     public void Activate(nint appId, nint arguments, nint inputs, uint count)
     {
-        if (EventWaitHandle.TryOpenExisting(WindowsNotification.SettingsEvent, out var signal))
+        if (EventWaitHandle.TryOpenExisting(NotificationService.SettingsEvent, out var signal))
             using (signal) signal.Set();
     }
 }

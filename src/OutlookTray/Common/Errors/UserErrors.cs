@@ -1,3 +1,4 @@
+using OutlookTray.Localization;
 using System;
 using System.IO;
 
